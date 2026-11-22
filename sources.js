@@ -88,29 +88,34 @@ async function envoyerCommande(texte) {
 // =====================================================================
 // 2. MODE DÉMO (personne simulée)
 // =====================================================================
-// Scénario en boucle : [durée en secondes, description, valeurs brutes FG, FD, DOS_G]
+// Scénario en boucle : [durée en secondes, description, valeurs brutes]
 // Une journée de bureau réaliste d'environ 1 heure, qui recommence en boucle.
 // Astuce : mets la vitesse à ×20 pour la voir défiler en moins de 3 minutes.
+// Valeurs dans l'ordre de l'ESP32 : [FGA, FDA, DG, DD, FGV, FDV]
+const VIDE = [0, 0, 0, 0, 0, 0];
+const ADOSSE = [2600, 2500, 2400, 2300, 1500, 1400];
 const SCENARIO_DEMO = [
-  [60,   "absent",                      [0, 0, 0]],
-  [240,  "assis, adossé",               [2600, 2500, 2400]],
-  [120,  "penché à gauche",             [3300, 1500, 2600]],
-  [20,   "debout 20 s (trop court pour une pause)", [0, 0, 0]],
-  [300,  "assis, adossé",               [2600, 2500, 2400]],
-  [1500, "immobile, adossé (25 min)",   [2600, 2500, 2400]],   // au moins une tranche de 15 min ratée
-  [180,  "penché à droite",             [1600, 3200, 1200]],
-  [120,  "penché vers l'avant",         [2300, 2200, 0]],
-  [30,   "se tortille",                 null],                 // null = mouvements au hasard
-  [600,  "assis, adossé",               [2600, 2500, 2400]],
-  [300,  "penché à droite",             [1600, 3200, 1200]],
-  [180,  "pause debout",                [0, 0, 0]],
+  [60,   "absent",                      VIDE],
+  [240,  "assis, adossé",               ADOSSE],
+  [120,  "penché à gauche",             [3300, 1500, 2600, 1100, 1900, 700]],
+  [20,   "debout 20 s (trop court pour une pause)", VIDE],
+  [300,  "assis, adossé",               ADOSSE],
+  [1500, "immobile, adossé (25 min)",   ADOSSE],   // au moins une tranche de 15 min ratée
+  [180,  "penché à droite",             [1600, 3200, 1200, 2500, 800, 1900]],
+  [120,  "penché vers l'avant",         [1700, 1600, 0, 0, 2900, 2800]],
+  [30,   "se tortille",                 null],     // null = mouvements au hasard
+  [600,  "assis, adossé",               ADOSSE],
+  [300,  "penché à droite",             [1600, 3200, 1200, 2500, 800, 1900]],
+  [180,  "pause debout",                VIDE],
 ];
+// Nombre de valeurs envoyées par la personne simulée (comme l'ESP32)
+const NB_VALEURS_DEMO = Math.max(...Object.values(INDEX).filter(i => i !== null)) + 1;
 
 $("btnDemo").onclick = () => {
   if (source === "demo") { changerSource(null, null, "Démo arrêtée"); return; }
 
   let etape = 0, tempsEtape = 0;
-  let actuelles = [0, 0, 0];
+  let actuelles = [...VIDE];
   let tempsSimule = Date.now();          // l'horloge de la personne simulée
   let derniereVerification = Date.now(); // l'horloge réelle
   let reste = 0;                         // fraction de seconde simulée pas encore jouée
@@ -132,10 +137,11 @@ $("btnDemo").onclick = () => {
 
     // Pendant une calibration, la personne simulée suit les consignes
     const enPosture = consigneCalibration && POSTURES.find(p => p.id === consigneCalibration);
-    if (consigneCalibration === "vide") { cible = [0, 0, 0]; description = "calibration : coussin vide"; }
+    if (consigneCalibration === "vide") { cible = VIDE; description = "calibration : coussin vide"; }
     else if (enPosture) { cible = enPosture.demo; description = "calibration : " + enPosture.nom.toLowerCase(); }
     else if (cible === null) {
-      cible = [1500 + Math.random() * 2000, 1500 + Math.random() * 2000, Math.random() * 3000];
+      cible = [1500 + Math.random() * 2000, 1500 + Math.random() * 2000, Math.random() * 3000,
+               Math.random() * 3000, 800 + Math.random() * 2000, 800 + Math.random() * 2000];
     }
 
     // Transition douce vers la position visée, plus un peu de bruit
@@ -143,7 +149,7 @@ $("btnDemo").onclick = () => {
     const valeurs = actuelles.map(v => v < 20 ? 0 : Math.round(Math.min(4095, Math.max(0, v + (Math.random() - 0.5) * 80))));
 
     tempsSimule += 1000;
-    recevoir(valeurs, tempsSimule);
+    recevoir(valeurs.slice(0, NB_VALEURS_DEMO), tempsSimule);
     etat("Mode démo : " + description);
 
     if (!consigneCalibration && ++tempsEtape >= duree) {

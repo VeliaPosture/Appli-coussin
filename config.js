@@ -6,14 +6,23 @@
 // demande à Vincent avant de les modifier.
 // =====================================================================
 
-// ⚠️ Position de chaque zone dans la ligne envoyée par l'ESP32 (« FG,FD,DOS_G »).
+// ⚠️ Position de chaque zone dans la ligne envoyée par l'ESP32
+//    (« FGA,FDA,DG,DD,FGV,FDV », voir esp32/coussin_ble_6zones.py).
 //    null = capteur pas encore branché (zone grise en pointillés).
-const INDEX = { FG: 0, FD: 1, DOS_G: 2, DOS_D: null, CG: null, CD: null };
+//
+//    Zone ici   Étiquette sur la plaque   Broche ESP32
+//    FG         FGA (fesse gauche arrière)   D34
+//    FD         FDA (fesse droite arrière)   D35
+//    DOS_G      DG  (dos gauche)             VP (36)
+//    DOS_D      DD  (dos droit)              VN (39)
+//    CG         FGV (fesse gauche avant)     D32
+//    CD         FDV (fesse droite avant)     D33
+const INDEX = { FG: 0, FD: 1, DOS_G: 2, DOS_D: 3, CG: 4, CD: 5 };
 
 // Noms affichés à l'écran (modifiables)
 const NOMS = {
-  FG: "Fesse gauche", FD: "Fesse droite",
-  CG: "Cuisse gauche", CD: "Cuisse droite",
+  FG: "Fesse gauche arrière", FD: "Fesse droite arrière",
+  CG: "Fesse gauche avant", CD: "Fesse droite avant",
   DOS_G: "Dos gauche", DOS_D: "Dos droit",
 };
 
@@ -42,17 +51,21 @@ const DELAI_ENTRE_MOUVEMENTS = 3000;  // ms : un mouvement continu ne compte qu'
 //   - inclinaison : angle du dessin, en degrés (négatif = vers la gauche)
 //   - image : optionnel, chemin d'une image (ex. "images/droit.png") qui
 //             remplace le dessin automatique
-//   - demo : valeurs brutes FG, FD, DOS_G que la personne simulée envoie
-//            dans cette posture (mode démo seulement)
+//   - avant : true = la personne est dessinée penchée vers l'avant
+//   - demo : valeurs brutes que la personne simulée envoie dans cette
+//            posture (mode démo seulement), dans l'ordre de l'ESP32 :
+//            [FGA, FDA, DG, DD, FGV, FDV]
 // Pour ajouter une posture, copie une ligne et change son id et ses textes.
 // =====================================================================
 const POSTURES = [
   { id: "droit",  nom: "Bonne posture",   consigne: "Assieds-toi droit, bien adossé",
-    bonne: true,  couleur: "#6F9E85", inclinaison: 0,   demo: [2600, 2500, 2400] },
+    bonne: true,  couleur: "#6F9E85", inclinaison: 0,   demo: [2600, 2500, 2400, 2300, 1500, 1400] },
   { id: "gauche", nom: "Penché à gauche", consigne: "Penche-toi vers la gauche et reste ainsi",
-    bonne: false, couleur: "#5E87A0", inclinaison: -18, demo: [3300, 1500, 2600] },
+    bonne: false, couleur: "#5E87A0", inclinaison: -18, demo: [3300, 1500, 2600, 1100, 1900, 700] },
   { id: "droite", nom: "Penché à droite", consigne: "Penche-toi vers la droite et reste ainsi",
-    bonne: false, couleur: "#C9848B", inclinaison: 18,  demo: [1600, 3200, 1200] },
+    bonne: false, couleur: "#C9848B", inclinaison: 18,  demo: [1600, 3200, 1200, 2500, 800, 1900] },
+  { id: "avant",  nom: "Penché vers l'avant", consigne: "Décolle ton dos et penche-toi vers l'écran",
+    bonne: false, couleur: "#D9893F", inclinaison: 0, avant: true, demo: [1700, 1600, 0, 0, 2900, 2800] },
 ];
 const DUREE_MESURE_POSTURE = 8;         // secondes de mesure par posture
 const DUREE_CONFIRMATION_POSTURE = 3000; // ms : une posture doit durer 3 s avant d'être affichée
@@ -102,6 +115,7 @@ const TEXTES = {
   dosDecolle: "Décollé",
   calibre: "Calibré",
   pasCalibre: "Pas encore calibré : clique sur Calibrer",
+  calibrationCapteurs: "De nouveaux capteurs sont branchés : refais la calibration",
   calibrationAncienne: "Refais la calibration pour que l'application reconnaisse tes postures",
   etapeVide: "Lève-toi, ne touche pas au coussin",
   resumePosture: "Tu étais en bonne posture {pct} % de ton temps assis.",

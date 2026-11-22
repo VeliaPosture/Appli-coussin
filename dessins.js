@@ -14,8 +14,10 @@ function dessinPosture(posture) {
   }
   const couleur = posture ? posture.couleur : "#C8B6A2";
   const angle = posture ? posture.inclinaison : 0;
+  // Penché vers l'avant : vue de dos, le haut du corps paraît plus court et plus bas
+  const avant = posture && posture.avant ? "translate(0 18) scale(1 0.78) translate(0 -8)" : "";
   const personne = posture ? `
-    <g transform="rotate(${angle} 60 80)">
+    <g transform="rotate(${angle} 60 80) ${avant}">
       <line x1="48" y1="50" x2="40" y2="74" stroke="${couleur}" stroke-width="6" stroke-linecap="round"/>
       <line x1="72" y1="50" x2="80" y2="74" stroke="${couleur}" stroke-width="6" stroke-linecap="round"/>
       <rect x="46" y="44" width="28" height="38" rx="11" fill="${couleur}"/>

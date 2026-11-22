@@ -10,6 +10,7 @@ const zones = Object.keys(INDEX);
 const zonesBranchees = zones.filter(z => INDEX[z] !== null);
 
 // ---------- État ----------
+let calibrationIncomplete = false;         // vraie si la calibration date d'avant de nouveaux capteurs
 let calibration = chargerCalibration();   // { zones: { zone: [vide, bonne posture] }, signatures: { posture: {...} } }
 let derniere = null;                       // dernières valeurs brutes { zone: valeur }
 let precedente = null;                     // dernières valeurs normalisées
@@ -26,7 +27,10 @@ function chargerCalibration() {
   try {
     const c = JSON.parse(localStorage.getItem(CLE_STOCKAGE));
     if (!c) return null;
-    return c.zones ? c : { zones: c, signatures: null };   // ancienne calibration (avant les postures)
+    const cal = c.zones ? c : { zones: c, signatures: null };   // ancienne calibration (avant les postures)
+    // Calibration faite avec moins de capteurs : il faut la refaire
+    if (zonesBranchees.some(z => !cal.zones[z])) { calibrationIncomplete = true; return null; }
+    return cal;
   } catch (e) { return null; }
 }
 function sauverCalibration(c) {
@@ -96,6 +100,7 @@ $("btnCalibrer").onclick = async () => {
 
     calibration = { zones: zonesCal, signatures };
     sauverCalibration(calibration);
+    calibrationIncomplete = false;
     postureAffichee = postureCandidate = null;
     bip(1200, 0.15); setTimeout(() => bip(1500, 0.25), 200);
     $("calibDessin").innerHTML = "";
@@ -209,7 +214,10 @@ function normaliserAvec(brut, zonesCal) {
 // Écart entre deux ensembles de valeurs normalisées (distance « à vol d'oiseau »)
 function distance(a, b) {
   let somme = 0;
-  for (const z of zonesBranchees) somme += (a[z] - b[z]) ** 2;
+  for (const z of zonesBranchees) {
+    if (a[z] === null || a[z] === undefined || b[z] === null || b[z] === undefined) continue;
+    somme += (a[z] - b[z]) ** 2;
+  }
   return Math.sqrt(somme);
 }
 
@@ -364,7 +372,7 @@ function afficher() {
 }
 
 function texteCalibration() {
-  if (!calibration) return TEXTES.pasCalibre;
+  if (!calibration) return calibrationIncomplete ? TEXTES.calibrationCapteurs : TEXTES.pasCalibre;
   return calibration.signatures ? TEXTES.calibre : TEXTES.calibrationAncienne;
 }
 

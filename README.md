@@ -16,7 +16,7 @@ Application web qui se connecte au coussin par Bluetooth, le calibre et affiche 
 
 Tu peux aussi tester la **calibration** en mode démo : la personne simulée suit les consignes.
 
-La **calibration** se fait en plusieurs positions, chacune illustrée par un petit dessin. À chaque position, la personne se place à son rythme et appuie sur **Je suis prêt** ; la mesure (avec son compte à rebours) commence alors. Ordre : coussin vide, puis chaque posture de la liste `POSTURES` (bonne posture, penché à gauche, penché à droite). L'application garde la « signature » de chaque posture et reconnaît ensuite en direct **la plus ressemblante** (carte « Posture », en vert pour la bonne posture). Une posture qui n'a pas été apprise (ex. penché vers l'avant) est classée dans la plus proche : ajoute-la à `POSTURES` pour qu'elle soit reconnue.
+La **calibration** se fait en plusieurs positions, chacune illustrée par un petit dessin. À chaque position, la personne se place à son rythme et appuie sur **Je suis prêt** ; la mesure (avec son compte à rebours) commence alors. Ordre : coussin vide, puis chaque posture de la liste `POSTURES` (bonne posture, penché à gauche, penché à droite, penché vers l'avant). L'application garde la « signature » de chaque posture et reconnaît ensuite en direct **la plus ressemblante** (carte « Posture », en vert pour la bonne posture). Une posture qui n'a pas été apprise (ex. affaissé vers l'arrière) est classée dans la plus proche : ajoute-la à `POSTURES` pour qu'elle soit reconnue.
 
 L'onglet **Posture** résume chaque journée avec deux objectifs : le **% du temps en bonne posture** (comparé à la journée précédente) et le **taux de réussite des changements de position** (le temps assis est découpé en tranches de 15 minutes ; une tranche est réussie si on a bougé ou changé de posture pendant la tranche). Un **conseil du jour** s'affiche selon tes résultats.
 
@@ -122,10 +122,10 @@ Le JavaScript retrouve les éléments de la page par leur **`id`**. Tu peux dép
 
 ## 6. Avec le vrai coussin (Vincent)
 
-**Rappels et vibration :** quand un objectif est dépassé, l'application affiche une bannière, une notification de l'ordinateur (si activée dans Réglages et si l'onglet est en arrière-plan) et envoie au coussin la commande Bluetooth `V=2` (se lever) ou `V=1` (changer de position) — nombres réglables dans `config.js` (`VIBRATIONS_LEVER`, `VIBRATIONS_POSITION`). Les boutons **Tester** dans Réglages permettent d'essayer la vibration. Le programme de l'ESP32 (`esp32/coussin_ble_3zones.py`) fait alors vibrer le module sur **D25** et clignoter la **LED bleue** de la carte. L'application doit rester ouverte pour envoyer les rappels.
+**Rappels et vibration :** quand un objectif est dépassé, l'application affiche une bannière, une notification de l'ordinateur (si activée dans Réglages et si l'onglet est en arrière-plan) et envoie au coussin la commande Bluetooth `V=2` (se lever) ou `V=1` (changer de position) — nombres réglables dans `config.js` (`VIBRATIONS_LEVER`, `VIBRATIONS_POSITION`). Les boutons **Tester** dans Réglages permettent d'essayer la vibration. Le programme de l'ESP32 (`esp32/coussin_ble_6zones.py`) fait alors vibrer le module sur **D25** et clignoter la **LED bleue** de la carte. L'application doit rester ouverte pour envoyer les rappels.
 
 
-1. Lance `coussin_ble_3zones.py` sur l'ESP32.
+1. Lance `coussin_ble_6zones.py` sur l'ESP32.
 2. Ouvre l'application **en ligne** (adresse GitHub Pages) dans **Chrome** sur ordinateur, ou dans **Bluefy** sur iPhone. La version en ligne est en HTTPS, ce qu'exige le Bluetooth.
 3. Clique sur **Connecter le coussin**, puis **Calibrer**.
 
@@ -136,15 +136,21 @@ Le JavaScript retrouve les éléments de la page par leur **`id`**. Tu peux dép
 3. Clique sur **■ Arrêter et télécharger** : un fichier `session_AAAA-MM-JJ_HHhMM.csv` est téléchargé.
 4. Partage-le avec l'équipe, qui peut le rejouer avec **Rejouer un fichier**.
 
-Format du fichier : une ligne par mesure, `temps_ms,FG,FD,DOS_G` (valeurs brutes de 0 à 4095).
+Format du fichier : une ligne par mesure, `temps_ms,FG,FD,DOS_G,DOS_D,CG,CD` (valeurs brutes de 0 à 4095). Les anciens fichiers à 3 colonnes se rejouent encore : les zones manquantes restent grises.
 
 ---
 
 ## 7. Les capteurs actuels
 
-| Zone | Capteur | Broche ESP32 | État |
-|---|---|---|---|
-| Fesse gauche (`FG`) | Bande FSR408 | D34 | Branché |
-| Fesse droite (`FD`) | Bande FSR408 | D35 | Branché |
-| Dos gauche (`DOS_G`) | Pastille FSR402B | VP (36) | Branché |
-| Dos droit, cuisses | — | — | À venir (zones grises sur la silhouette) |
+Plaque soudée v1 : 6 capteurs, chacun avec un potentiomètre réglable (environ 4,7 kΩ pour l'assise, 10 kΩ pour le dos).
+
+| Zone dans l'appli | Étiquette sur la plaque | Capteur | Broche ESP32 | Position dans la ligne envoyée |
+|---|---|---|---|---|
+| `FG` | FGA, fesse gauche arrière | RP-S40 | D34 | 1re |
+| `FD` | FDA, fesse droite arrière | RP-S40 | D35 | 2e |
+| `DOS_G` | DG, dos gauche | Bande | VP (36) | 3e |
+| `DOS_D` | DD, dos droit | Bande | VN (39) | 4e |
+| `CG` | FGV, fesse gauche avant | RP-S40 | D32 | 5e |
+| `CD` | FDV, fesse droite avant | RP-S40 | D33 | 6e |
+
+Ce sont les 6 seules broches analogiques compatibles avec le Bluetooth. Après un changement de capteurs, l'application demande de refaire la calibration.
