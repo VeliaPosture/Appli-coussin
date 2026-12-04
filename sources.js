@@ -104,8 +104,9 @@ const SCENARIO_DEMO = [
   [180,  "penché à droite",             [1600, 3200, 1200, 2500, 800, 1900]],
   [120,  "penché vers l'avant",         [1700, 1600, 0, 0, 2900, 2800]],
   [30,   "se tortille",                 null],     // null = mouvements au hasard
-  [600,  "assis, adossé",               ADOSSE],
-  [300,  "penché à droite",             [1600, 3200, 1200, 2500, 800, 1900]],
+  [300,  "avachi",                      [3100, 3000, 800, 750, 900, 850]],
+  [300,  "jambe gauche croisée",        [2300, 3000, 2200, 2400, 80, 2300]],
+  [300,  "jambe droite croisée",        [3000, 2300, 2400, 2200, 2300, 80]],
   [180,  "pause debout",                VIDE],
 ];
 // Nombre de valeurs envoyées par la personne simulée (comme l'ESP32)
@@ -116,6 +117,7 @@ $("btnDemo").onclick = () => {
 
   let etape = 0, tempsEtape = 0;
   let actuelles = [...VIDE];
+  let dernierePrise = null, variationPrise = null;   // variation propre à chaque prise de calibration
   let tempsSimule = Date.now();          // l'horloge de la personne simulée
   let derniereVerification = Date.now(); // l'horloge réelle
   let reste = 0;                         // fraction de seconde simulée pas encore jouée
@@ -138,7 +140,12 @@ $("btnDemo").onclick = () => {
     // Pendant une calibration, la personne simulée suit les consignes
     const enPosture = consigneCalibration && POSTURES.find(p => p.id === consigneCalibration);
     if (consigneCalibration === "vide") { cible = VIDE; description = "calibration : coussin vide"; }
-    else if (enPosture) { cible = enPosture.demo; description = "calibration : " + enPosture.nom.toLowerCase(); }
+    else if (enPosture) {
+      // Chaque prise est un peu différente, comme une vraie personne qui se rassoit
+      if (numeroPrise !== dernierePrise) { dernierePrise = numeroPrise; variationPrise = enPosture.demo.map(() => 0.93 + Math.random() * 0.14); }
+      cible = enPosture.demo.map((v, i) => v * variationPrise[i]);
+      description = "calibration : " + enPosture.nom.toLowerCase();
+    }
     else if (cible === null) {
       cible = [1500 + Math.random() * 2000, 1500 + Math.random() * 2000, Math.random() * 3000,
                Math.random() * 3000, 800 + Math.random() * 2000, 800 + Math.random() * 2000];

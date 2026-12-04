@@ -284,8 +284,9 @@ function afficherPosture() {
   $("blocPosture").hidden = !avecPostures;
   $("blocCote").hidden = avecPostures;
   if (avecPostures) {
-    $("bandePosture").innerHTML = POSTURES.map(p => segment(pct(p.id), p.couleur, pct(p.id) + " %")).join("");
-    $("legendePosture").innerHTML = POSTURES.map(p =>
+    const affichees = [...POSTURES, POSTURE_INCONNUE].filter(p => pct(p.id) > 0 || POSTURES.includes(p));
+    $("bandePosture").innerHTML = affichees.map(p => segment(pct(p.id), p.couleur, pct(p.id) + " %")).join("");
+    $("legendePosture").innerHTML = affichees.filter(p => pct(p.id) > 0).map(p =>
       `<span><i style="background:${p.couleur}"></i>${p.nom} ${pct(p.id)} %</span>`).join("");
   }
   $("bandeCote").innerHTML =

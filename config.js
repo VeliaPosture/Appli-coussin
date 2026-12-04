@@ -52,6 +52,8 @@ const DELAI_ENTRE_MOUVEMENTS = 3000;  // ms : un mouvement continu ne compte qu'
 //   - image : optionnel, chemin d'une image (ex. "images/droit.png") qui
 //             remplace le dessin automatique
 //   - avant : true = la personne est dessinée penchée vers l'avant
+//   - avachi : true = la personne est dessinée affaissée
+//   - jambe : "g" ou "d" = une jambe croisée est dessinée de ce côté
 //   - demo : valeurs brutes que la personne simulée envoie dans cette
 //            posture (mode démo seulement), dans l'ordre de l'ESP32 :
 //            [FGA, FDA, DG, DD, FGV, FDV]
@@ -66,10 +68,28 @@ const POSTURES = [
     bonne: false, couleur: "#C9848B", inclinaison: 18,  demo: [1600, 3200, 1200, 2500, 800, 1900] },
   { id: "avant",  nom: "Penché vers l'avant", consigne: "Décolle ton dos et penche-toi vers l'écran",
     bonne: false, couleur: "#D9893F", inclinaison: 0, avant: true, demo: [1700, 1600, 0, 0, 2900, 2800] },
+  { id: "avachi", nom: "Avachi", consigne: "Glisse tes fesses vers l'avant et laisse-toi tomber dans le dossier",
+    bonne: false, couleur: "#9B6B8E", inclinaison: 0, avachi: true, demo: [3100, 3000, 800, 750, 900, 850] },
+  { id: "jambeG", nom: "Jambe gauche croisée", consigne: "Croise ta jambe gauche par-dessus la droite",
+    bonne: false, couleur: "#7FA7B8", inclinaison: 0, jambe: "g", demo: [2300, 3000, 2200, 2400, 80, 2300] },
+  { id: "jambeD", nom: "Jambe droite croisée", consigne: "Croise ta jambe droite par-dessus la gauche",
+    bonne: false, couleur: "#D4A0A6", inclinaison: 0, jambe: "d", demo: [3000, 2300, 2400, 2200, 2300, 80] },
 ];
-const DUREE_MESURE_POSTURE = 8;         // secondes de mesure par posture
+// Affichée quand la position ne ressemble à aucune posture apprise
+const POSTURE_INCONNUE = { id: "inconnue", nom: "Posture inconnue", bonne: false, couleur: "#B8A99A", inclinaison: 0 };
+
+// Calibration
+const PRISES_PAR_POSTURE = 2;           // chaque posture est prise 2 fois (on se relève entre les deux)
+const DUREE_MESURE_POSTURE = 6;         // secondes de mesure par prise (les 2 premières sont ignorées)
 const DUREE_CONFIRMATION_POSTURE = 3000; // ms : une posture doit durer 3 s avant d'être affichée
-const DISTANCE_MIN_POSTURES = 0.2;      // deux postures plus proches que ça « se ressemblent »
+const DISTANCE_MIN_POSTURES = 0.12;     // deux postures plus proches que ça « se ressemblent »
+// « Posture inconnue » : trop loin de toutes les postures apprises.
+// Seuil = le plus grand entre DISTANCE_INCONNUE_MIN et FACTEUR_INCONNUE × l'écart normal entre deux prises.
+const DISTANCE_INCONNUE_MIN = 0.25;
+const FACTEUR_INCONNUE = 3;
+// Zéro automatique : après ce délai sans personne assise, le « vide » se remet à jour tout seul
+const DELAI_ZERO_AUTO_S = 30;
+const SEUIL_SATURATION = 4000;          // une valeur brute au-dessus = capteur saturé
 
 // Objectifs (réglables dans l'onglet Réglages à l'étape 4)
 // Valeurs par défaut : chaque personne peut les changer dans l'onglet Réglages (reglages.js)
@@ -118,6 +138,8 @@ const TEXTES = {
   calibrationCapteurs: "De nouveaux capteurs sont branchés : refais la calibration",
   calibrationAncienne: "Refais la calibration pour que l'application reconnaisse tes postures",
   etapeVide: "Lève-toi, ne touche pas au coussin",
+  etapeReprise: "Lève-toi, rassieds-toi, puis reprends la posture : ",
+  calibrationVersion: "Nouvelle calibration à 7 postures : refais la calibration",
   resumePosture: "Tu étais en bonne posture {pct} % de ton temps assis.",
   resumeHabitude: " Ta principale habitude : {nom} ({pct} %).",
   resumeParfait: " Aucune mauvaise habitude détectée, bravo !",

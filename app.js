@@ -11,7 +11,11 @@ const zonesBranchees = zones.filter(z => INDEX[z] !== null);
 
 // ---------- État ----------
 let calibrationIncomplete = false;         // vraie si la calibration date d'avant de nouveaux capteurs
-let calibration = chargerCalibration();   // { zones: { zone: [vide, bonne posture] }, signatures: { posture: {...} } }
+let raisonRecalibrer = null;              // texte à afficher si la calibration doit être refaite
+// calibration = { version: 2, zones: { zone: [vide, maximum] }, maxDos: { zone: max },
+//                 signatures: { posture: empreinte }, seuilInconnue }
+let calibration = chargerCalibration();
+let absentDepuis = null;                   // pour le zéro automatique
 let derniere = null;                       // dernières valeurs brutes { zone: valeur }
 let precedente = null;                     // dernières valeurs normalisées
 let tempsActuel = 0;                       // temps de la dernière mesure (ms)
@@ -19,6 +23,7 @@ let dernierMouvement = 0;                  // temps du dernier mouvement détect
 let estAssis = false;
 let echantillonsCalibration = null;        // collecte pendant une étape de calibration
 let consigneCalibration = null;            // "vide" ou l'id d'une posture (utilisé par le mode démo)
+let numeroPrise = 0;                       // augmente à chaque prise de calibration (mode démo)
 let postureAffichee = null;                // posture confirmée, affichée à l'écran
 let postureCandidate = null, debutCandidate = 0;
 
@@ -27,10 +32,11 @@ function chargerCalibration() {
   try {
     const c = JSON.parse(localStorage.getItem(CLE_STOCKAGE));
     if (!c) return null;
-    const cal = c.zones ? c : { zones: c, signatures: null };   // ancienne calibration (avant les postures)
     // Calibration faite avec moins de capteurs : il faut la refaire
-    if (zonesBranchees.some(z => !cal.zones[z])) { calibrationIncomplete = true; return null; }
-    return cal;
+    if (!c.zones || zonesBranchees.some(z => !c.zones[z])) { calibrationIncomplete = true; return null; }
+    // Ancienne calibration (avant les 7 postures et les empreintes en proportions)
+    if (c.version !== 2) { raisonRecalibrer = TEXTES.calibrationVersion; return null; }
+    return c;
   } catch (e) { return null; }
 }
 function sauverCalibration(c) {
@@ -64,54 +70,82 @@ $("btnCalibrer").onclick = async () => {
   $("btnFermerCalib").hidden = true;
   $("calibResultat").innerHTML = "";
   $("calib").style.display = "block";
-  const total = 1 + POSTURES.length;
+  const total = 1 + POSTURES.length * PRISES_PAR_POSTURE;
+  let numero = 1;
   try {
-    // Étape 1 : coussin vide. Puis une étape par posture de config.js.
+    // Étape 1 : coussin vide
     $("calibDessin").innerHTML = dessinPosture(null);
-    const vide = await mesurer(`Étape 1 sur ${total}`, TEXTES.etapeVide, "vide", 5, 0);
-    const brutes = {};
-    for (let i = 0; i < POSTURES.length; i++) {
-      const p = POSTURES[i];
-      $("calibDessin").innerHTML = dessinPosture(p);
-      brutes[p.id] = await mesurer(`Étape ${i + 2} sur ${total} · ${p.nom}`, p.consigne, p.id, DUREE_MESURE_POSTURE, 2);
+    const vide = await mesurer(`Étape ${numero++} sur ${total}`, TEXTES.etapeVide, "vide", 5, 0);
+
+    // Puis chaque posture, plusieurs fois (on se relève entre deux prises)
+    const prises = {};                               // { posture: [moyennes prise 1, prise 2] }
+    for (const p of POSTURES) {
+      prises[p.id] = [];
+      for (let k = 0; k < PRISES_PAR_POSTURE; k++) {
+        $("calibDessin").innerHTML = dessinPosture(p);
+        const consigne = k === 0 ? p.consigne : TEXTES.etapeReprise + p.consigne.charAt(0).toLowerCase() + p.consigne.slice(1);
+        prises[p.id].push(await mesurer(`Étape ${numero++} sur ${total} · ${p.nom} (prise ${k + 1}/${PRISES_PAR_POSTURE})`,
+                                        consigne, p.id, DUREE_MESURE_POSTURE, 2));
+      }
     }
 
-    // La première posture (la bonne) sert de référence : 1,0 = cette posture
-    const reference = brutes[POSTURES[0].id];
-    const zonesCal = {};
+    // Échelle de chaque zone : du vide au maximum vu pendant toute la calibration
+    const toutes = Object.values(prises).flat();
+    const zonesCal = {}, maxDos = {}, bilan = {};
+    for (const z of zonesBranchees) {
+      const max = Math.max(...toutes.map(m => m[z]));
+      zonesCal[z] = [vide[z], max];
+      if (DOS.includes(z)) maxDos[z] = Math.max(1, max - vide[z]);
+      bilan[z] = max > SEUIL_SATURATION ? "sature" : (max - vide[z] < ECART_MIN_CALIBRATION ? "muet" : "ok");
+    }
+    const cal = { version: 2, zones: zonesCal, maxDos };
+
+    // Empreinte de chaque posture = moyenne de ses prises. L'écart entre deux prises
+    // d'une même posture dit à quel point on « varie » naturellement.
+    const signatures = {};
+    let ecartTotal = 0, nbEcarts = 0;
+    for (const p of POSTURES) {
+      const emp = prises[p.id].map(m => empreinte(m, cal));
+      const moy = {};
+      for (const z of zonesBranchees) moy[z] = emp.reduce((t, e) => t + e[z], 0) / emp.length;
+      signatures[p.id] = moy;
+      for (const e of emp) { ecartTotal += distance(e, moy); nbEcarts++; }
+    }
+    const ecartNormal = nbEcarts ? ecartTotal / nbEcarts : 0;
+    cal.signatures = signatures;
+    cal.seuilInconnue = Math.max(DISTANCE_INCONNUE_MIN, FACTEUR_INCONNUE * ecartNormal);
+
+    // Problèmes à signaler
     const problemes = [];
     for (const z of zonesBranchees) {
-      zonesCal[z] = [vide[z], reference[z]];
-      if (reference[z] - vide[z] < ECART_MIN_CALIBRATION) problemes.push(NOMS[z] + " : aucun contact");
+      if (bilan[z] === "muet") problemes.push(`${NOMS[z]} : ne réagit pas (fil, soudure ou capteur)`);
+      if (bilan[z] === "sature") problemes.push(`${NOMS[z]} : saturé (baisse sa résistance)`);
     }
-    // Signature de chaque posture = ses valeurs normalisées
-    const signatures = {};
-    for (const p of POSTURES) signatures[p.id] = normaliserAvec(brutes[p.id], zonesCal);
-
-    // Deux postures trop semblables seront difficiles à distinguer
     for (let i = 0; i < POSTURES.length; i++) {
       for (let j = i + 1; j < POSTURES.length; j++) {
-        const a = POSTURES[i], b = POSTURES[j];
-        if (distance(signatures[a.id], signatures[b.id]) < DISTANCE_MIN_POSTURES) {
-          problemes.push(`« ${a.nom} » et « ${b.nom} » se ressemblent : exagère davantage`);
+        const pa = POSTURES[i], pb = POSTURES[j];
+        if (distance(signatures[pa.id], signatures[pb.id]) < DISTANCE_MIN_POSTURES) {
+          problemes.push(`« ${pa.nom} » et « ${pb.nom} » se ressemblent : exagère davantage`);
         }
       }
     }
 
-    calibration = { zones: zonesCal, signatures };
+    calibration = cal;
     sauverCalibration(calibration);
     calibrationIncomplete = false;
+    raisonRecalibrer = null;
     postureAffichee = postureCandidate = null;
     bip(1200, 0.15); setTimeout(() => bip(1500, 0.25), 200);
     $("calibDessin").innerHTML = "";
     $("calibEtape").textContent = "Terminé";
     $("calibConsigne").textContent = problemes.length ? "Calibré, mais vérifie :" : "Calibration réussie";
 
-    // Tableau : valeur brute de chaque capteur dans chaque position
-    let html = "<table><tr><th>Capteur</th><th>Vide</th>" + POSTURES.map(p => `<th>${p.nom}</th>`).join("") + "</tr>";
+    // Bilan : état de chaque capteur et valeur brute moyenne dans chaque posture
+    const etiquette = { ok: "✅", muet: "⚠️ muet", sature: "⚠️ saturé" };
+    let html = "<table><tr><th>Capteur</th><th>État</th><th>Vide</th>" + POSTURES.map(p => `<th>${p.nom}</th>`).join("") + "</tr>";
     for (const z of zonesBranchees) {
-      html += `<tr><td>${NOMS[z]}</td><td>${Math.round(vide[z])}</td>` +
-              POSTURES.map(p => `<td>${Math.round(brutes[p.id][z])}</td>`).join("") + "</tr>";
+      html += `<tr><td>${NOMS[z]}</td><td>${etiquette[bilan[z]]}</td><td>${Math.round(vide[z])}</td>` +
+              POSTURES.map(p => `<td>${Math.round(prises[p.id].reduce((t, m) => t + m[z], 0) / prises[p.id].length)}</td>`).join("") + "</tr>";
     }
     html += "</table>";
     if (problemes.length) html = `<ul class="problemes">${problemes.map(t => `<li>⚠️ ${t}</li>`).join("")}</ul>` + html;
@@ -143,6 +177,7 @@ async function mesurer(etape, consigne, type, duree, ignorer) {
   $("calibRecus").textContent = "";
   $("calibCompte").textContent = "";
   consigneCalibration = type;
+  numeroPrise++;
   await attendrePret();
   bip(990, 0.3);                                   // bip long : la mesure commence
   echantillonsCalibration = [];
@@ -192,7 +227,7 @@ function bip(freq = 880, duree = 0.15) {
 // =====================================================================
 // CALCULS
 // =====================================================================
-// Normalisation : 0 = aucun contact, 1,0 = comme dans la bonne posture de la calibration.
+// Normalisation : 0 = aucun contact, 1,0 = la plus forte pression vue pendant la calibration.
 function normaliser(brut) {
   return normaliserAvec(brut, calibration ? calibration.zones : null);
 }
@@ -221,18 +256,49 @@ function distance(a, b) {
   return Math.sqrt(somme);
 }
 
+// EMPREINTE d'une position, indépendante du poids de la personne :
+//   - assise : PART du poids sur chaque zone (les 4 parts font 100 %)
+//   - dos    : pression par rapport au maximum vu pendant la calibration (0 à 1)
+function empreinte(brut, cal) {
+  const v = {};
+  for (const z of zonesBranchees) v[z] = Math.max(0, brut[z] - cal.zones[z][0]);
+  const assise = ASSISE.filter(z => zonesBranchees.includes(z));
+  const total = assise.reduce((t, z) => t + v[z], 0);
+  const e = {};
+  for (const z of zonesBranchees) {
+    if (ASSISE.includes(z)) e[z] = total > 0 ? v[z] / total : 0;
+    else e[z] = Math.min(1.5, v[z] / (cal.maxDos[z] || 1));
+  }
+  return e;
+}
+
+// Degré d'avachissement (0 à 1) : où se trouve la position actuelle entre
+// l'empreinte « Bonne posture » (0) et l'empreinte « Avachi » (1).
+function degreAvachissement(e) {
+  const s = calibration && calibration.signatures;
+  if (!s || !s.droit || !s.avachi) return null;
+  let produit = 0, longueur = 0;
+  for (const z of zonesBranchees) {
+    const axe = s.avachi[z] - s.droit[z];
+    produit += (e[z] - s.droit[z]) * axe;
+    longueur += axe * axe;
+  }
+  return longueur > 0 ? Math.max(0, Math.min(1, produit / longueur)) : null;
+}
+
 // Posture la plus ressemblante parmi celles apprises pendant la calibration.
+// Trop loin de toutes : « Posture inconnue ».
 // Sans calibration des postures : on se rabat sur l'équilibre gauche/droite.
-function reconnaitrePosture(n, partGauche) {
-  if (calibration && calibration.signatures) {
+function reconnaitrePosture(e, partGauche) {
+  if (calibration && calibration.signatures && e) {
     let meilleure = null, meilleureDistance = Infinity;
     for (const p of POSTURES) {
       const sig = calibration.signatures[p.id];
       if (!sig) continue;
-      const d = distance(n, sig);
+      const d = distance(e, sig);
       if (d < meilleureDistance) { meilleure = p; meilleureDistance = d; }
     }
-    return meilleure;
+    return meilleureDistance > calibration.seuilInconnue ? POSTURE_INCONNUE : meilleure;
   }
   const parId = id => POSTURES.find(p => p.id === id) || POSTURES[0];
   if (partGauche === null) return POSTURES[0];
@@ -292,6 +358,7 @@ function afficher() {
   const etaitAssis = estAssis;
   estAssis = charge > SEUIL_PRESENCE;
   if (estAssis && !etaitAssis) dernierMouvement = tempsActuel;   // on vient de s'asseoir
+  zeroAutomatique();
   $("presence").textContent = estAssis ? TEXTES.assis : TEXTES.absent;
   $("presence").style.color = estAssis ? "var(--ok)" : "var(--doux)";
 
@@ -349,7 +416,14 @@ function afficher() {
 
   // --- Posture ---
   const avant = postureAffichee;
-  const posture = confirmerPosture(estAssis ? reconnaitrePosture(n, pg) : null);
+  const emp = calibration ? empreinte(derniere, calibration) : null;
+  const posture = confirmerPosture(estAssis ? reconnaitrePosture(emp, pg) : null);
+
+  // --- Degré d'avachissement : seulement entre « Bonne posture » et « Avachi »
+  //     (pour les autres postures, la mesure n'aurait pas de sens) ---
+  const surAxe = posture && (posture.id === "droit" || posture.id === "avachi");
+  const degre = estAssis && emp && surAxe ? degreAvachissement(emp) : null;
+  $("avachissement").textContent = degre === null ? "--" : Math.round(degre * 100) + " %";
   if (posture !== avant) {
     $("dessinPosture").innerHTML = dessinPosture(posture);
     $("posture").textContent = posture ? posture.nom : "--";
@@ -371,8 +445,24 @@ function afficher() {
   }
 }
 
+// ZÉRO AUTOMATIQUE : les capteurs et le gel « dérivent » un peu avec le temps et la chaleur.
+// Quand personne n'est assis depuis DELAI_ZERO_AUTO_S, on rapproche doucement le « vide »
+// de la mesure actuelle (seulement si elle reste basse, pour ignorer un sac posé sur le coussin).
+let derniereSauvegardeZero = 0;
+function zeroAutomatique() {
+  if (estAssis || !calibration || echantillonsCalibration) { absentDepuis = null; return; }
+  if (absentDepuis === null) absentDepuis = tempsActuel;
+  if (tempsActuel - absentDepuis < DELAI_ZERO_AUTO_S * 1000) return;
+  for (const z of zonesBranchees) {
+    const [vide, max] = calibration.zones[z];
+    if (derniere[z] === null || Math.abs(derniere[z] - vide) > ECART_MIN_CALIBRATION) continue;
+    calibration.zones[z][0] = vide * 0.98 + derniere[z] * 0.02;
+  }
+  if (tempsActuel - derniereSauvegardeZero > 60000) { sauverCalibration(calibration); derniereSauvegardeZero = tempsActuel; }
+}
+
 function texteCalibration() {
-  if (!calibration) return calibrationIncomplete ? TEXTES.calibrationCapteurs : TEXTES.pasCalibre;
+  if (!calibration) return raisonRecalibrer || (calibrationIncomplete ? TEXTES.calibrationCapteurs : TEXTES.pasCalibre);
   return calibration.signatures ? TEXTES.calibre : TEXTES.calibrationAncienne;
 }
 

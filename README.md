@@ -16,7 +16,14 @@ Application web qui se connecte au coussin par Bluetooth, le calibre et affiche 
 
 Tu peux aussi tester la **calibration** en mode démo : la personne simulée suit les consignes.
 
-La **calibration** se fait en plusieurs positions, chacune illustrée par un petit dessin. À chaque position, la personne se place à son rythme et appuie sur **Je suis prêt** ; la mesure (avec son compte à rebours) commence alors. Ordre : coussin vide, puis chaque posture de la liste `POSTURES` (bonne posture, penché à gauche, penché à droite, penché vers l'avant). L'application garde la « signature » de chaque posture et reconnaît ensuite en direct **la plus ressemblante** (carte « Posture », en vert pour la bonne posture). Une posture qui n'a pas été apprise (ex. affaissé vers l'arrière) est classée dans la plus proche : ajoute-la à `POSTURES` pour qu'elle soit reconnue.
+La **calibration** apprend les postures de la personne : coussin vide, puis les 7 postures de `POSTURES` (bonne posture, penché à gauche, à droite, vers l'avant, avachi, jambe gauche croisée, jambe droite croisée), **chacune 2 fois** (on se relève entre les deux prises, `PRISES_PAR_POSTURE`). À chaque étape, la personne se place à son rythme et appuie sur **Je suis prêt**. Environ 4 minutes.
+
+- **Empreinte** d'une position : la *part* du poids sur chacune des 4 zones de l'assise (indépendante du poids de la personne) + la pression du dos par rapport à son maximum. La posture reconnue est celle dont l'empreinte est la plus proche.
+- **Posture inconnue** : trop loin de toutes les empreintes (seuil calculé à partir de l'écart entre les 2 prises, `FACTEUR_INCONNUE`, `DISTANCE_INCONNUE_MIN`).
+- **Degré d'avachissement** (onglet En direct) : position entre l'empreinte « Bonne posture » (0 %) et « Avachi » (100 %), affiché seulement quand on est dans l'une de ces deux postures.
+- **Zéro automatique** : après `DELAI_ZERO_AUTO_S` secondes sans personne assise, le « vide » de chaque capteur se met à jour doucement (compense la dérive des capteurs et du gel).
+- **Bilan** à la fin : état de chaque capteur (✅, muet, saturé) et postures qui se ressemblent trop.
+- Pour ajouter une posture : une ligne dans `POSTURES` (config.js), puis refaire la calibration.
 
 L'onglet **Posture** résume chaque journée avec deux objectifs : le **% du temps en bonne posture** (comparé à la journée précédente) et le **taux de réussite des changements de position** (le temps assis est découpé en tranches de 15 minutes ; une tranche est réussie si on a bougé ou changé de posture pendant la tranche). Un **conseil du jour** s'affiche selon tes résultats.
 
