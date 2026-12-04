@@ -17,13 +17,15 @@
 //    DOS_D      DD  (dos droit)              VN (39)
 //    CG         FGV (fesse gauche avant)     D32
 //    CD         FDV (fesse droite avant)     D33
-const INDEX = { FG: 0, FD: 1, DOS_G: 2, DOS_D: 3, CG: 4, CD: 5 };
+// Un seul capteur de dos pour l'instant : celui branché sur DD (VN). Le connecteur DG n'est
+// pas utilisé : on ignore sa valeur (null). Pour le remettre, remplace null par 2.
+const INDEX = { FG: 0, FD: 1, DOS_G: null, DOS_D: 3, CG: 4, CD: 5 };
 
 // Noms affichés à l'écran (modifiables)
 const NOMS = {
   FG: "Fesse gauche arrière", FD: "Fesse droite arrière",
   CG: "Fesse gauche avant", CD: "Fesse droite avant",
-  DOS_G: "Dos gauche", DOS_D: "Dos droit",
+  DOS_G: "Dos gauche", DOS_D: "Dos",
 };
 
 // Regroupements de zones (ne pas modifier)

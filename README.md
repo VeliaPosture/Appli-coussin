@@ -155,8 +155,8 @@ Plaque soudée v1 : 6 capteurs, chacun avec un potentiomètre réglable (environ
 |---|---|---|---|---|
 | `FG` | FGA, fesse gauche arrière | RP-S40 | D34 | 1re |
 | `FD` | FDA, fesse droite arrière | RP-S40 | D35 | 2e |
-| `DOS_G` | DG, dos gauche | Bande | VP (36) | 3e |
-| `DOS_D` | DD, dos droit | Bande | VN (39) | 4e |
+| `DOS_G` | DG, dos gauche | — (pas utilisé pour l'instant, `null` dans `INDEX`) | VP (36) | 3e |
+| `DOS_D` | DD, le capteur de dos (unique) | Bande | VN (39) | 4e |
 | `CG` | FGV, fesse gauche avant | RP-S40 | D32 | 5e |
 | `CD` | FDV, fesse droite avant | RP-S40 | D33 | 6e |
 
