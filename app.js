@@ -475,6 +475,20 @@ function texteCalibration() {
   });
   document.querySelector(".legende .l0").style.background = COULEUR_NON_BRANCHE;
 
+  // Un seul capteur de dos : une seule grande zone au centre du dos sur la silhouette
+  const dosBranches = DOS.filter(z => INDEX[z] !== null);
+  if (dosBranches.length === 1) {
+    const seul = dosBranches[0];
+    for (const z of DOS) {
+      if (z === seul) continue;
+      $("z_" + z).style.display = "none";
+      $("t_" + z).style.display = "none";
+    }
+    $("z_" + seul).setAttribute("x", 110);
+    $("z_" + seul).setAttribute("width", 80);
+    $("t_" + seul).setAttribute("x", 150);
+  }
+
   derniere = Object.fromEntries(zones.map(z => [z, INDEX[z] === null ? null : 0]));
   afficher();
   precedente = null;
