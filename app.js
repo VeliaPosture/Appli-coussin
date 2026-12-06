@@ -17,7 +17,11 @@ let raisonRecalibrer = null;              // texte à afficher si la calibration
 let calibration = chargerCalibration();
 let absentDepuis = null;                   // pour le zéro automatique
 let derniere = null;                       // dernières valeurs brutes { zone: valeur }
-let precedente = null;                     // dernières valeurs normalisées
+let precedente = null;                     // répartition précédente (pour savoir si on est stable)
+let reference = null;                      // répartition de la position où l'on s'est installé
+let stableDepuis = null;                   // depuis quand la répartition bouge peu
+let horsSeuilDepuis = null;                // depuis quand on dépasse le seuil de changement
+let dernierEcart = 0;                      // écart actuel avec la référence (%), affiché
 let tempsActuel = 0;                       // temps de la dernière mesure (ms)
 let dernierMouvement = 0;                  // temps du dernier mouvement détecté (ms)
 let estAssis = false;
@@ -343,21 +347,15 @@ function afficher() {
   if (!derniere) return;
   const n = normaliser(derniere);
 
-  // --- Mouvement : variation totale par rapport à la mesure précédente ---
-  let mouvement = false;
-  if (precedente) {
-    let variation = 0;
-    for (const z of zonesBranchees) variation += Math.abs(n[z] - precedente[z]);
-    if (variation > SEUIL_MOUVEMENT) { dernierMouvement = tempsActuel; mouvement = true; }
-  }
-  precedente = n;
-
   // --- Présence ---
   const assise = ASSISE.filter(z => n[z] !== null);
   const charge = assise.reduce((s, z) => s + n[z], 0) / Math.max(1, assise.length);
   const etaitAssis = estAssis;
   estAssis = charge > SEUIL_PRESENCE;
   if (estAssis && !etaitAssis) dernierMouvement = tempsActuel;   // on vient de s'asseoir
+
+  // --- Changement de position ---
+  const mouvement = detecterChangementPosition(n);
   zeroAutomatique();
   $("presence").textContent = estAssis ? TEXTES.assis : TEXTES.absent;
   $("presence").style.color = estAssis ? "var(--ok)" : "var(--doux)";
@@ -366,8 +364,12 @@ function afficher() {
   if (estAssis) {
     const s = Math.max(0, Math.floor((tempsActuel - dernierMouvement) / 1000));
     $("immobile").textContent = Math.floor(s / 60) + " min " + String(s % 60).padStart(2, "0") + " s";
+    $("ecartPosition").textContent = reference
+      ? TEXTES.ecartPosition.replace("{pct}", Math.round(dernierEcart)).replace("{seuil}", SEUIL_CHANGEMENT_POSITION)
+      : TEXTES.ecartEnMouvement;
   } else {
     $("immobile").textContent = "--";
+    $("ecartPosition").textContent = "";
   }
 
   // --- Silhouette : couleur et pourcentage de chaque zone ---
@@ -445,6 +447,62 @@ function afficher() {
   }
 }
 
+// CHANGEMENT DE POSITION
+// Répartition du poids sur l'assise, en % (les zones de l'assise font 100 %), plus le dos
+// en % de sa pression maximale.
+function repartition(n) {
+  const assise = ASSISE.filter(z => n[z] !== null);
+  const total = assise.reduce((t, z) => t + n[z], 0);
+  const r = {};
+  for (const z of assise) r[z] = total > 0 ? n[z] / total * 100 : 0;
+  for (const z of DOS) if (n[z] !== null) r[z] = Math.min(150, n[z] * 100);
+  return r;
+}
+// Plus grand écart entre deux répartitions : séparément pour l'assise et pour le dos
+function ecarts(a, b) {
+  let assise = 0, dos = 0;
+  for (const z in a) {
+    if (b[z] === undefined) continue;
+    const d = Math.abs(a[z] - b[z]);
+    if (DOS.includes(z)) dos = Math.max(dos, d); else assise = Math.max(assise, d);
+  }
+  return { assise, dos };
+}
+// Retourne true au moment où l'on détecte un vrai changement de position.
+//  1. Tant qu'on bouge, pas de référence : le compteur d'immobilité reste à 0.
+//  2. Stable (variation < SEUIL_PETIT_AJUSTEMENT) pendant DUREE_STABLE_S → position de référence.
+//  3. Écart avec la référence > SEUIL_CHANGEMENT_POSITION pendant DUREE_MIN_CHANGEMENT_S
+//     → changement de position : on recommence à 1.
+//  Les petits ajustements (sous le seuil) sont ignorés : on reste « immobile ».
+function detecterChangementPosition(n) {
+  const r = repartition(n);
+  const variation = precedente ? ecarts(r, precedente) : { assise: 100, dos: 100 };
+  precedente = r;
+  if (!estAssis) { reference = null; stableDepuis = horsSeuilDepuis = null; return false; }
+
+  const stable = variation.assise < SEUIL_PETIT_AJUSTEMENT && variation.dos < SEUIL_CHANGEMENT_DOS;
+  if (!stable) stableDepuis = null;
+  else if (stableDepuis === null) stableDepuis = tempsActuel;
+
+  if (!reference) {
+    dernierMouvement = tempsActuel;                         // on est en train de s'installer
+    if (stableDepuis !== null && tempsActuel - stableDepuis >= DUREE_STABLE_S * 1000) reference = r;
+    return false;
+  }
+
+  const e = ecarts(r, reference);
+  dernierEcart = e.assise;
+  const change = e.assise > SEUIL_CHANGEMENT_POSITION || e.dos > SEUIL_CHANGEMENT_DOS;
+  if (!change) { horsSeuilDepuis = null; return false; }
+  if (horsSeuilDepuis === null) horsSeuilDepuis = tempsActuel;
+  if (tempsActuel - horsSeuilDepuis < DUREE_MIN_CHANGEMENT_S * 1000) return false;
+
+  // Vrai changement de position
+  dernierMouvement = tempsActuel;
+  reference = null; horsSeuilDepuis = null;
+  return true;
+}
+
 // ZÉRO AUTOMATIQUE : les capteurs et le gel « dérivent » un peu avec le temps et la chaleur.
 // Quand personne n'est assis depuis DELAI_ZERO_AUTO_S, on rapproche doucement le « vide »
 // de la mesure actuelle (seulement si elle reste basse, pour ignorer un sac posé sur le coussin).
@@ -491,7 +549,7 @@ function texteCalibration() {
 
   derniere = Object.fromEntries(zones.map(z => [z, INDEX[z] === null ? null : 0]));
   afficher();
-  precedente = null;
+  precedente = null; reference = null; stableDepuis = horsSeuilDepuis = null;
   $("presence").textContent = "--";
   $("presence").style.color = "";
   $("dessinPosture").innerHTML = dessinPosture(null);

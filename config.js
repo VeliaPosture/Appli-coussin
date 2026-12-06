@@ -37,10 +37,18 @@ const DOS = ["DOS_G", "DOS_D"];
 // Seuils de détection (1,0 = comme pendant la calibration « assis comme d'habitude »)
 const SEUIL_PRESENCE = 0.3;     // charge moyenne de l'assise pour être « Assis »
 const SEUIL_DOS = 0.4;          // une zone du dos est « appuyée » au-dessus de ce seuil
-const SEUIL_MOUVEMENT = 0.25;   // variation totale entre deux mesures qui compte comme un mouvement
 const ECART_MIN_CALIBRATION = 150;  // écart minimal vide/assis pour dire qu'un capteur a été touché
 const SEUIL_COTE = 0.55;        // part du poids d'un côté (55 %) pour dire « appuyé à gauche / à droite »
 const DELAI_ENTRE_MOUVEMENTS = 3000;  // ms : un mouvement continu ne compte qu'une fois par 3 s
+
+// CHANGEMENT DE POSITION (immobilité) — valeurs à ajuster après les essais
+// On compare la répartition du poids sur l'assise (en %, les 4 zones font 100 %)
+// à celle de la « position de référence », c'est-à-dire là où tu t'es installé.
+const SEUIL_PETIT_AJUSTEMENT = 5;    // % : variation plus petite = petit ajustement, ignoré (tu restes immobile)
+const SEUIL_CHANGEMENT_POSITION = 7; // % : une zone s'éloigne de plus que ça de la référence = changement de position
+const SEUIL_CHANGEMENT_DOS = 15;     // % : même chose pour le dos (en % de sa pression maximale)
+const DUREE_MIN_CHANGEMENT_S = 2;    // le changement doit tenir 2 s (ignore une toux, un éternuement)
+const DUREE_STABLE_S = 3;            // stable (< SEUIL_PETIT_AJUSTEMENT) pendant 3 s = nouvelle position de référence
 
 // =====================================================================
 // POSTURES apprises pendant la calibration
@@ -140,6 +148,8 @@ const TEXTES = {
   calibrationCapteurs: "De nouveaux capteurs sont branchés : refais la calibration",
   calibrationAncienne: "Refais la calibration pour que l'application reconnaisse tes postures",
   etapeVide: "Lève-toi, ne touche pas au coussin",
+  ecartPosition: "Écart avec ta position : {pct} % (changement à {seuil} %)",
+  ecartEnMouvement: "En train de bouger…",
   etapeReprise: "Lève-toi, rassieds-toi, puis reprends la posture : ",
   calibrationVersion: "Nouvelle calibration à 7 postures : refais la calibration",
   resumePosture: "Tu étais en bonne posture {pct} % de ton temps assis.",

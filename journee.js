@@ -136,7 +136,8 @@ function compterJournee(info) {
   // Tranches de OBJECTIF_POSITION_MIN minutes : réussie si on a bougé pendant la tranche
   const t = tranches[m];
   t.temps += dt;
-  if (info.mouvement || changementPosture) t.bouge = true;
+  // (seul un vrai changement de position compte, pas les petits ajustements)
+  if (info.mouvement) t.bouge = true;
   if (t.temps >= OBJECTIF_POSITION_MIN * 60) {
     s.tranches = (s.tranches || 0) + 1;
     if (t.bouge) s.tranchesReussies = (s.tranchesReussies || 0) + 1;

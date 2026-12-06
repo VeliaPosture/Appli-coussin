@@ -161,3 +161,12 @@ Plaque soudée v1 : 6 capteurs, chacun avec un potentiomètre réglable (environ
 | `CD` | FDV, fesse droite avant | RP-S40 | D33 | 6e |
 
 Ce sont les 6 seules broches analogiques compatibles avec le Bluetooth. Après un changement de capteurs, l'application demande de refaire la calibration.
+
+### Immobilité et changement de position
+
+L'application compare la **répartition du poids sur l'assise** (en %, les 4 zones font 100 %) à celle de ta **position de référence**, c'est-à-dire là où tu t'es installé.
+- **Petit ajustement** : si la répartition varie de moins de `SEUIL_PETIT_AJUSTEMENT` (5 %), il est ignoré et tu restes « immobile ».
+- **Changement de position** : si une zone s'éloigne de la référence de plus de `SEUIL_CHANGEMENT_POSITION` (7 %), ou le dos de plus de `SEUIL_CHANGEMENT_DOS` (15 %), pendant au moins `DUREE_MIN_CHANGEMENT_S` (2 s), le compteur d'immobilité repart à zéro.
+- **Nouvelle référence** : elle est prise quand tu es stable pendant `DUREE_STABLE_S` (3 s).
+- L'onglet En direct affiche l'écart actuel sous « Immobile depuis » : c'est pratique pour régler les seuils pendant les essais.
+- Seul un vrai changement de position compte pour l'objectif « changer de position toutes les X min ».
