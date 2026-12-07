@@ -158,8 +158,8 @@ Configuration officielle : **5 capteurs**.
 |---|---|---|---|---|
 | `FG` | FGA, fesse gauche arrière | RP-S40, 2 kΩ | D34 | 1re |
 | `FD` | FDA, fesse droite arrière | RP-S40, 2 kΩ | D35 | 2e |
-| `DOS_G` | DG, dos gauche | — (pas utilisé pour l'instant, `null` dans `INDEX`) | VP (36) | 3e |
-| `DOS_D` | DD, le capteur de dos (unique) | Bande, 10 kΩ | VN (39) | 4e |
+| `DOS_G` | DG, **le capteur de dos (unique)** | Bande, 10 kΩ | VP (36) | 3e |
+| `DOS_D` | DD | — (pas utilisé, `null` dans `INDEX`) | VN (39) | 4e |
 | `CG` | FGV, fesse gauche avant | RP-S40, 2 kΩ | D32 | 5e |
 | `CD` | FDV, fesse droite avant | RP-S40, 2 kΩ | D33 | 6e |
 
