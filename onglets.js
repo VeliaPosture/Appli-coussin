@@ -6,7 +6,7 @@
 // =====================================================================
 
 const CLE_ONGLET = "velia_onglet";
-const ONGLETS = ["direct", "posture", "lever", "reglages"];
+const ONGLETS = ["direct", "posture", "lever", "conseils", "reglages"];
 
 function ouvrirOnglet(nom) {
   if (!ONGLETS.includes(nom)) nom = "direct";

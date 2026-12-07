@@ -149,16 +149,19 @@ Format du fichier : une ligne par mesure, `temps_ms,FG,FD,DOS_G,DOS_D,CG,CD` (va
 
 ## 7. Les capteurs actuels
 
-Plaque soudée v1 : 6 capteurs, chacun avec un potentiomètre réglable (environ 4,7 kΩ pour l'assise, 10 kΩ pour le dos).
+Configuration officielle : **5 capteurs**.
+- **4 capteurs carrés (RP-S40)** sous les fesses, chacun avec une résistance de **2 kΩ**.
+- **1 bande** pour le dos, avec une résistance de **10 kΩ** (le dos appuie moins fort que les fesses : le capteur garde une résistance plus haute, donc la résistance fixe aussi).
+- Règle pour choisir une résistance : la prendre proche de la résistance du capteur dans la plage de pression utile (√(léger × fort), mesurée à l'ohmmètre).
 
 | Zone dans l'appli | Étiquette sur la plaque | Capteur | Broche ESP32 | Position dans la ligne envoyée |
 |---|---|---|---|---|
-| `FG` | FGA, fesse gauche arrière | RP-S40 | D34 | 1re |
-| `FD` | FDA, fesse droite arrière | RP-S40 | D35 | 2e |
+| `FG` | FGA, fesse gauche arrière | RP-S40, 2 kΩ | D34 | 1re |
+| `FD` | FDA, fesse droite arrière | RP-S40, 2 kΩ | D35 | 2e |
 | `DOS_G` | DG, dos gauche | — (pas utilisé pour l'instant, `null` dans `INDEX`) | VP (36) | 3e |
-| `DOS_D` | DD, le capteur de dos (unique) | Bande | VN (39) | 4e |
-| `CG` | FGV, fesse gauche avant | RP-S40 | D32 | 5e |
-| `CD` | FDV, fesse droite avant | RP-S40 | D33 | 6e |
+| `DOS_D` | DD, le capteur de dos (unique) | Bande, 10 kΩ | VN (39) | 4e |
+| `CG` | FGV, fesse gauche avant | RP-S40, 2 kΩ | D32 | 5e |
+| `CD` | FDV, fesse droite avant | RP-S40, 2 kΩ | D33 | 6e |
 
 Ce sont les 6 seules broches analogiques compatibles avec le Bluetooth. Après un changement de capteurs, l'application demande de refaire la calibration.
 
@@ -166,7 +169,13 @@ Ce sont les 6 seules broches analogiques compatibles avec le Bluetooth. Après u
 
 L'application compare la **répartition du poids sur l'assise** (en %, les 4 zones font 100 %) à celle de ta **position de référence**, c'est-à-dire là où tu t'es installé.
 - **Petit ajustement** : si la répartition varie de moins de `SEUIL_PETIT_AJUSTEMENT` (5 %), il est ignoré et tu restes « immobile ».
-- **Changement de position** : si une zone s'éloigne de la référence de plus de `SEUIL_CHANGEMENT_POSITION` (7 %), ou le dos de plus de `SEUIL_CHANGEMENT_DOS` (15 %), pendant au moins `DUREE_MIN_CHANGEMENT_S` (2 s), le compteur d'immobilité repart à zéro.
-- **Nouvelle référence** : elle est prise quand tu es stable pendant `DUREE_STABLE_S` (3 s).
+- **Changement de position** : si une zone s'éloigne de la référence de plus de `SEUIL_CHANGEMENT_POSITION` (10 %), ou le dos de plus de `SEUIL_CHANGEMENT_DOS` (20 %), pendant au moins `DUREE_MIN_CHANGEMENT_S` (5 s), le compteur d'immobilité repart à zéro.
+- **Nouvelle référence** : elle est prise quand tu es stable pendant `DUREE_STABLE_S` (5 s).
 - L'onglet En direct affiche l'écart actuel sous « Immobile depuis » : c'est pratique pour régler les seuils pendant les essais.
 - Seul un vrai changement de position compte pour l'objectif « changer de position toutes les X min ».
+
+- **Posture affichée** : une nouvelle posture doit durer `DUREE_CONFIRMATION_POSTURE` (8 s) et être nettement plus proche que l'actuelle (`MARGE_CHANGEMENT_POSTURE`, 25 %) avant de remplacer la posture affichée.
+
+### Onglet Conseils
+
+Les capsules (bien s'asseoir, bouger, corriger une posture, étirements) sont toutes dans `conseils.js` : pour changer un texte ou ajouter un étirement, on modifie seulement ce fichier. Source : CCHST.

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Nunito+Sans:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 
@@ -25,6 +25,7 @@
     <button role="tab" class="onglet-bouton" data-onglet="direct">En direct</button>
     <button role="tab" class="onglet-bouton" data-onglet="posture">Posture</button>
     <button role="tab" class="onglet-bouton" data-onglet="lever">Se lever</button>
+    <button role="tab" class="onglet-bouton" data-onglet="conseils">Conseils</button>
     <button role="tab" class="onglet-bouton" data-onglet="reglages">Réglages</button>
   </nav>
 </header>
@@ -267,6 +268,13 @@
   <!-- ===================================================================
        ONGLET 4 : RÉGLAGES (connexion, calibration, démo, enregistrement)
        =================================================================== -->
+  <!-- ===================================================================
+       ONGLET 4 : CONSEILS (capsules : s'asseoir, bouger, s'étirer — voir conseils.js)
+       =================================================================== -->
+  <section class="onglet" id="onglet-conseils" role="tabpanel" hidden>
+    <div id="contenuConseils"></div>
+  </section>
+
   <section class="onglet" id="onglet-reglages" role="tabpanel" hidden>
     <!-- Mes objectifs et mes rappels (voir reglages.js) -->
     <div class="carte">
@@ -349,14 +357,15 @@
 </main>
 
 <!-- L'ordre compte : config, les réglages, les dessins, la logique, le résumé, les rappels, les onglets, puis les sources de données.
-     Le « ?v=14 » force Chrome à recharger les fichiers : augmente ce numéro à chaque mise à jour. -->
-<script src="config.js?v=14"></script>
-<script src="reglages.js?v=14"></script>
-<script src="dessins.js?v=14"></script>
-<script src="app.js?v=14"></script>
-<script src="journee.js?v=14"></script>
-<script src="rappels.js?v=14"></script>
-<script src="onglets.js?v=14"></script>
-<script src="sources.js?v=14"></script>
+     Le « ?v=15 » force Chrome à recharger les fichiers : augmente ce numéro à chaque mise à jour. -->
+<script src="config.js?v=15"></script>
+<script src="reglages.js?v=15"></script>
+<script src="dessins.js?v=15"></script>
+<script src="app.js?v=15"></script>
+<script src="journee.js?v=15"></script>
+<script src="rappels.js?v=15"></script>
+<script src="conseils.js?v=15"></script>
+<script src="onglets.js?v=15"></script>
+<script src="sources.js?v=15"></script>
 </body>
 </html>

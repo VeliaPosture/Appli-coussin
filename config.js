@@ -45,10 +45,10 @@ const DELAI_ENTRE_MOUVEMENTS = 3000;  // ms : un mouvement continu ne compte qu'
 // On compare la répartition du poids sur l'assise (en %, les 4 zones font 100 %)
 // à celle de la « position de référence », c'est-à-dire là où tu t'es installé.
 const SEUIL_PETIT_AJUSTEMENT = 5;    // % : variation plus petite = petit ajustement, ignoré (tu restes immobile)
-const SEUIL_CHANGEMENT_POSITION = 7; // % : une zone s'éloigne de plus que ça de la référence = changement de position
-const SEUIL_CHANGEMENT_DOS = 15;     // % : même chose pour le dos (en % de sa pression maximale)
-const DUREE_MIN_CHANGEMENT_S = 2;    // le changement doit tenir 2 s (ignore une toux, un éternuement)
-const DUREE_STABLE_S = 3;            // stable (< SEUIL_PETIT_AJUSTEMENT) pendant 3 s = nouvelle position de référence
+const SEUIL_CHANGEMENT_POSITION = 10; // % : une zone s'éloigne de plus que ça de la référence = changement de position
+const SEUIL_CHANGEMENT_DOS = 20;     // % : même chose pour le dos (en % de sa pression maximale)
+const DUREE_MIN_CHANGEMENT_S = 5;    // le changement doit tenir 5 s (ignore une toux, attraper un crayon…)
+const DUREE_STABLE_S = 5;            // stable (< SEUIL_PETIT_AJUSTEMENT) pendant 5 s = nouvelle position de référence
 
 // =====================================================================
 // POSTURES apprises pendant la calibration
@@ -91,7 +91,10 @@ const POSTURE_INCONNUE = { id: "inconnue", nom: "Posture inconnue", bonne: false
 // Calibration
 const PRISES_PAR_POSTURE = 2;           // chaque posture est prise 2 fois (on se relève entre les deux)
 const DUREE_MESURE_POSTURE = 6;         // secondes de mesure par prise (les 2 premières sont ignorées)
-const DUREE_CONFIRMATION_POSTURE = 3000; // ms : une posture doit durer 3 s avant d'être affichée
+const DUREE_CONFIRMATION_POSTURE = 8000; // ms : une nouvelle posture doit durer 8 s avant d'être affichée et comptée
+// Hystérésis : on garde la posture actuelle tant qu'une autre n'est pas NETTEMENT plus proche
+// (0,25 = l'autre doit être au moins 25 % plus proche). Évite que l'affichage « hésite » entre deux postures.
+const MARGE_CHANGEMENT_POSTURE = 0.25;
 const DISTANCE_MIN_POSTURES = 0.12;     // deux postures plus proches que ça « se ressemblent »
 // « Posture inconnue » : trop loin de toutes les postures apprises.
 // Seuil = le plus grand entre DISTANCE_INCONNUE_MIN et FACTEUR_INCONNUE × l'écart normal entre deux prises.

@@ -302,7 +302,12 @@ function reconnaitrePosture(e, partGauche) {
       const d = distance(e, sig);
       if (d < meilleureDistance) { meilleure = p; meilleureDistance = d; }
     }
-    return meilleureDistance > calibration.seuilInconnue ? POSTURE_INCONNUE : meilleure;
+    if (meilleureDistance > calibration.seuilInconnue) return POSTURE_INCONNUE;
+    // Hystérésis : si la posture affichée est presque aussi proche, on la garde
+    const actuelle = postureAffichee && calibration.signatures[postureAffichee.id];
+    if (actuelle && meilleure.id !== postureAffichee.id &&
+        distance(e, actuelle) <= meilleureDistance * (1 + MARGE_CHANGEMENT_POSTURE)) return postureAffichee;
+    return meilleure;
   }
   const parId = id => POSTURES.find(p => p.id === id) || POSTURES[0];
   if (partGauche === null) return POSTURES[0];

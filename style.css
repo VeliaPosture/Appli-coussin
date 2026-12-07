@@ -88,7 +88,7 @@ main { max-width: 820px; margin: 0 auto; padding: 18px 16px 48px; }
 .onglet-bouton.actif { background: var(--marque); color: #fff; }
 @media (max-width: 480px) {
   .onglets { gap: 2px; padding: 4px 8px 10px; }
-  .onglet-bouton { padding: 7px 11px; font-size: .88em; }
+  .onglet-bouton { padding: 7px 9px; font-size: .84em; }
   .invitation { flex-direction: column; align-items: flex-start; }
 }
 
@@ -252,3 +252,29 @@ svg { width: 100%; height: auto; display: block; }
 .banniere-symbole { height: 34px; width: auto; flex-shrink: 0; }
 #banniereTexte { flex: 1; font-weight: 600; }
 #banniereFermer { border: none; background: transparent; font-size: 1.4em; line-height: 1; padding: 4px 8px; color: var(--doux); }
+
+
+/* ---------- Onglet Conseils (conseils.js) ---------- */
+.capsule > summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+.capsule > summary::-webkit-details-marker { display: none; }
+.capsule > summary::after { content: "+"; font-size: 1.3em; color: var(--marque); }
+.capsule[open] > summary::after { content: "–"; }
+.capsule[open] > summary { margin-bottom: 12px; }
+.capsule-corps .liste { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.capsule-corps .liste li { margin-bottom: 4px; }
+.fiche-posture { display: flex; align-items: center; gap: 12px; background: var(--sable); border-radius: 12px; padding: 8px 12px; margin-bottom: 8px; }
+.fiche-dessin { width: 64px; flex-shrink: 0; }
+.fiche-dessin svg { width: 64px; height: auto; display: block; }
+.fiche-nom { font-family: var(--police-titres); font-weight: 500; margin-bottom: 2px; }
+.groupe-etirements { margin-top: 14px; }
+.petit-titre { font-family: var(--police-titres); font-weight: 500; font-size: .95em; color: var(--marque-texte); margin-bottom: 6px; }
+.etirement { border: 1px solid var(--bord); border-radius: 12px; padding: 10px 12px; margin-bottom: 6px; }
+.etirement summary { cursor: pointer; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+.etirement .etiquette { font-weight: 400; font-size: .82em; color: var(--doux); }
+.etirement ol { margin: 8px 0 0; padding-left: 20px; line-height: 1.6; }
+.source-conseils { margin: 4px 4px 0; line-height: 1.5; }
+.source-conseils a { color: var(--marque); }
+@media (max-width: 400px) {
+  .onglets { padding: 4px 4px 10px; }
+  .onglet-bouton { padding: 6px 7px; font-size: .8em; }
+}
