@@ -16,14 +16,23 @@ Application web qui se connecte au coussin par Bluetooth, le calibre et affiche 
 
 Tu peux aussi tester la **calibration** en mode démo : la personne simulée suit les consignes.
 
-La **calibration** apprend les postures de la personne : coussin vide, puis les 7 postures de `POSTURES` (bonne posture, penché à gauche, à droite, vers l'avant, avachi, jambe gauche croisée, jambe droite croisée), **chacune 2 fois** (on se relève entre les deux prises, `PRISES_PAR_POSTURE`). À chaque étape, la personne se place à son rythme et appuie sur **Je suis prêt**. Environ 4 minutes.
+La **calibration** : coussin vide, puis les 7 postures de `POSTURES` (bonne posture, penché à gauche, à droite, vers l'avant, avachi, jambe gauche croisée, jambe droite croisée), **2 prises de 8 s** chacune, en ignorant les **2 premières secondes**. Toutes les mesures brutes sont gardées. Une prise trop instable (plus de 30 % de mesures aberrantes) est recommencée automatiquement.
 
-- **Empreinte** d'une position : la *part* du poids sur chacune des 4 zones de l'assise (indépendante du poids de la personne) + la pression du dos par rapport à son maximum. La posture reconnue est celle dont l'empreinte est la plus proche.
-- **Posture inconnue** : trop loin de toutes les empreintes (seuil calculé à partir de l'écart entre les 2 prises, `FACTEUR_INCONNUE`, `DISTANCE_INCONNUE_MIN`).
-- **Degré d'avachissement** (onglet En direct) : position entre l'empreinte « Bonne posture » (0 %) et « Avachi » (100 %), affiché seulement quand on est dans l'une de ces deux postures.
-- **Zéro automatique** : après `DELAI_ZERO_AUTO_S` secondes sans personne assise, le « vide » de chaque capteur se met à jour doucement (compense la dérive des capteurs et du gel).
-- **Bilan** à la fin : état de chaque capteur (✅, muet, saturé) et postures qui se ressemblent trop.
-- Pour ajouter une posture : une ligne dans `POSTURES` (config.js), puis refaire la calibration.
+**Reconnaissance par axes** (`axes.js`). Au lieu de choisir une posture parmi 7, l'application répond à 4 questions, puis combine les réponses (ex. « Avachi · penché à gauche · jambe droite croisée ») :
+
+| Axe | Réponses | Ce qui est mesuré |
+|---|---|---|
+| Jambes | pas croisées · gauche · droite | Déséquilibre gauche/droite à l'avant, dans le sens **opposé** à l'arrière |
+| Côté | centré · gauche · droite | Déséquilibre gauche/droite, l'avant et l'arrière pesant selon la charge qu'ils portent (avec une jambe croisée : l'arrière seulement) |
+| Bassin | normal · avachi | Part du poids à l'avant de l'assise (+ degré d'avachissement en %) |
+| Dos | appuyé · décollé | Pression du dos |
+
+- **Apprentissage** : pour chaque axe et chaque réponse, une **zone** = médiane ± 2 écarts-types, après avoir retiré les mesures aberrantes (filtre physique : poids total < 50 % de la prise ; règle de Tukey).
+- **Décision** : dans une seule zone → cette réponse ; dans plusieurs → la médiane la plus proche ; dans aucune → la zone la plus proche.
+- Les **combinaisons** n'ont pas besoin d'être calibrées. Le bilan avertit quand deux zones d'un même axe se chevauchent.
+- **Zéro automatique** : après `DELAI_ZERO_AUTO_S` secondes sans personne assise, le « vide » de chaque capteur se met à jour doucement.
+- Réglages dans `config.js` (section « Reconnaissance par axes ») ; postures d'exemple de chaque réponse dans `AXES` (`axes.js`).
+
 
 L'onglet **Posture** résume chaque journée avec deux objectifs : le **% du temps en bonne posture** (comparé à la journée précédente) et le **taux de réussite des changements de position** (le temps assis est découpé en tranches de 15 minutes ; une tranche est réussie si on a bougé ou changé de posture pendant la tranche). Un **conseil du jour** s'affiche selon tes résultats.
 

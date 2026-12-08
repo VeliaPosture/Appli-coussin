@@ -278,3 +278,9 @@ svg { width: 100%; height: auto; display: block; }
   .onglets { padding: 4px 4px 10px; }
   .onglet-bouton { padding: 6px 7px; font-size: .8em; }
 }
+
+/* ---------- Analyse par axe (onglet En direct) ---------- */
+.axes-direct > div { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--bord); }
+.axes-direct > div:last-child { border-bottom: 0; }
+.axes-direct span { color: var(--doux); }
+.axes-direct strong { font-weight: 600; text-align: right; }

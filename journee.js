@@ -102,12 +102,23 @@ function compterJournee(info) {
   s.assis += dt;
   h.assis += dt;
 
-  // Côté où la personne appuie
-  if (info.partGauche !== null) {
-    const cote = info.partGauche >= SEUIL_COTE ? "gauche"
-               : info.partGauche <= 1 - SEUIL_COTE ? "droite" : "centre";
+  // Côté où la personne appuie (axe « côté » si calibré, sinon seuil simple)
+  const coteAxe = info.axes && info.axes.cote;
+  if (coteAxe || info.partGauche !== null) {
+    const cote = coteAxe || (info.partGauche >= SEUIL_COTE ? "gauche"
+               : info.partGauche <= 1 - SEUIL_COTE ? "droite" : "centre");
     s[cote] += dt;
     h[cote] += dt;
+  }
+
+  // Les 4 axes (axes.js) : temps passé dans chaque réponse
+  if (info.axes) {
+    s.axes = s.axes || {};
+    for (const [axe, val] of Object.entries(info.axes)) {
+      if (!val) continue;
+      s.axes[axe] = s.axes[axe] || {};
+      s.axes[axe][val] = (s.axes[axe][val] || 0) + dt;
+    }
   }
 
   // Posture reconnue (bonne posture, penché à gauche, etc.)
@@ -118,8 +129,10 @@ function compterJournee(info) {
     h.postures[info.posture] = (h.postures[info.posture] || 0) + dt;
   }
 
-  // Dos
-  if (info.dosAppuye !== null) s[info.dosAppuye ? "dosAppuye" : "dosDecolle"] += dt;
+  // Dos (axe « dos » si calibré)
+  const dosAxe = info.axes && info.axes.dos;
+  if (dosAxe) s[dosAxe === "appuye" ? "dosAppuye" : "dosDecolle"] += dt;
+  else if (info.dosAppuye !== null) s[info.dosAppuye ? "dosAppuye" : "dosDecolle"] += dt;
 
   // Mouvements (un mouvement continu ne compte qu'une fois par DELAI_ENTRE_MOUVEMENTS)
   if (info.mouvement && info.temps - derniersMouvementsComptes[m] >= DELAI_ENTRE_MOUVEMENTS) {
@@ -172,6 +185,34 @@ function duree(secondes) {
 }
 
 function pourcent(partie, total) { return total > 0 ? Math.round(partie / total * 100) : 0; }
+
+// Jambes et bassin (axes.js) : temps passé dans chaque réponse
+function afficherJambesBassin(s) {
+  const a = s && s.axes;
+  const total = o => Object.values(o || {}).reduce((t, x) => t + x, 0);
+  const j = a && a.jambes, b = a && a.bassin;
+  $("blocJambes").hidden = !total(j);
+  $("blocBassin").hidden = !total(b);
+  if (total(j)) {
+    const p = k => pourcent(j[k] || 0, total(j));
+    const C = COULEURS_AXES.jambes;
+    $("bandeJambes").innerHTML =
+      segment(p("gauche"), C.gauche, p("gauche") + " %") +
+      segment(p("aucune"), C.aucune, p("aucune") + " %", true) +
+      segment(p("droite"), C.droite, p("droite") + " %");
+    $("legendeJambes").innerHTML =
+      `<span><i style="background:${C.gauche}"></i>Gauche croisée ${p("gauche")} %</span>` +
+      `<span><i style="background:${C.aucune}"></i>Pas croisées ${p("aucune")} %</span>` +
+      `<span><i style="background:${C.droite}"></i>Droite croisée ${p("droite")} %</span>`;
+  }
+  if (total(b)) {
+    const pa = pourcent(b.avachi || 0, total(b));
+    const C = COULEURS_AXES.bassin;
+    $("bandeBassin").innerHTML =
+      segment(100 - pa, C.normal, "Normal " + (100 - pa) + " %", true) +
+      segment(pa, C.avachi, "Avachi " + pa + " %");
+  }
+}
 
 function segment(largeur, couleur, texte, texteFonce) {
   const etiquette = largeur >= 12 && texte ? texte : "";
@@ -302,6 +343,7 @@ function afficherPosture() {
   const totalDos = s.dosAppuye + s.dosDecolle;
   $("blocDos").hidden = totalDos === 0;
   const pA = pourcent(s.dosAppuye, totalDos);
+  afficherJambesBassin(s);
   $("bandeDos").innerHTML =
     segment(pA, C.dosAppuye, "Appuyé " + pA + " %") +
     segment(100 - pA, C.dosDecolle, "Décollé " + (100 - pA) + " %", true);

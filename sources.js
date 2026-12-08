@@ -93,20 +93,22 @@ async function envoyerCommande(texte) {
 // Astuce : mets la vitesse à ×20 pour la voir défiler en moins de 3 minutes.
 // Valeurs dans l'ordre de l'ESP32 : [FGA, FDA, DG, DD, FGV, FDV]
 const VIDE = [0, 0, 0, 0, 0, 0];
-const ADOSSE = [2600, 2500, 2400, 2300, 1500, 1400];
+const ADOSSE = [2600, 2500, 2400, 0, 1500, 1400];
 const SCENARIO_DEMO = [
   [60,   "absent",                      VIDE],
   [240,  "assis, adossé",               ADOSSE],
-  [120,  "penché à gauche",             [3300, 1500, 2600, 1100, 1900, 700]],
+  [120,  "penché à gauche",             [3300, 1500, 0, 0, 1900, 800]],
   [20,   "debout 20 s (trop court pour une pause)", VIDE],
   [300,  "assis, adossé",               ADOSSE],
   [1500, "immobile, adossé (25 min)",   ADOSSE],   // au moins une tranche de 15 min ratée
-  [180,  "penché à droite",             [1600, 3200, 1200, 2500, 800, 1900]],
-  [120,  "penché vers l'avant",         [1700, 1600, 0, 0, 2900, 2800]],
+  [180,  "penché à droite",             [1600, 3200, 0, 0, 800, 1900]],
+  [120,  "penché vers l'avant",         [2500, 2400, 0, 0, 1600, 1500]],
   [30,   "se tortille",                 null],     // null = mouvements au hasard
-  [300,  "avachi",                      [3100, 3000, 800, 750, 900, 850]],
-  [300,  "jambe gauche croisée",        [2300, 3000, 2200, 2400, 80, 2300]],
-  [300,  "jambe droite croisée",        [3000, 2300, 2400, 2200, 2300, 80]],
+  [240,  "avachi",                      [800, 750, 1300, 0, 2300, 2200]],
+  [180,  "avachi · penché à gauche",    [1100, 500, 1100, 0, 2900, 1300]],
+  [240,  "jambe gauche croisée",        [2700, 2300, 700, 0, 150, 2600]],
+  [180,  "avachi · jambe gauche croisée", [900, 800, 1200, 0, 300, 3200]],
+  [240,  "jambe droite croisée",        [2300, 2700, 1700, 0, 2600, 150]],
   [180,  "pause debout",                VIDE],
 ];
 // Nombre de valeurs envoyées par la personne simulée (comme l'ESP32)

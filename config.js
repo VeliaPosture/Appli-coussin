@@ -72,26 +72,36 @@ const DUREE_STABLE_S = 5;            // stable (< SEUIL_PETIT_AJUSTEMENT) pendan
 // =====================================================================
 const POSTURES = [
   { id: "droit",  nom: "Bonne posture",   consigne: "Assieds-toi droit, bien adossé",
-    bonne: true,  couleur: "#6F9E85", inclinaison: 0,   demo: [2600, 2500, 2400, 2300, 1500, 1400] },
+    bonne: true,  couleur: "#6F9E85", inclinaison: 0,   demo: [2600, 2500, 2400, 0, 1500, 1400] },
   { id: "gauche", nom: "Penché à gauche", consigne: "Penche-toi vers la gauche et reste ainsi",
-    bonne: false, couleur: "#5E87A0", inclinaison: -18, demo: [3300, 1500, 2600, 1100, 1900, 700] },
+    bonne: false, couleur: "#5E87A0", inclinaison: -18, demo: [3300, 1500, 0, 0, 1900, 800] },
   { id: "droite", nom: "Penché à droite", consigne: "Penche-toi vers la droite et reste ainsi",
-    bonne: false, couleur: "#C9848B", inclinaison: 18,  demo: [1600, 3200, 1200, 2500, 800, 1900] },
+    bonne: false, couleur: "#C9848B", inclinaison: 18,  demo: [1600, 3200, 0, 0, 800, 1900] },
   { id: "avant",  nom: "Penché vers l'avant", consigne: "Décolle ton dos et penche-toi vers l'écran",
-    bonne: false, couleur: "#D9893F", inclinaison: 0, avant: true, demo: [1700, 1600, 0, 0, 2900, 2800] },
+    bonne: false, couleur: "#D9893F", inclinaison: 0, avant: true, demo: [2500, 2400, 0, 0, 1600, 1500] },
   { id: "avachi", nom: "Avachi", consigne: "Glisse tes fesses vers l'avant et laisse-toi tomber dans le dossier",
-    bonne: false, couleur: "#9B6B8E", inclinaison: 0, avachi: true, demo: [3100, 3000, 800, 750, 900, 850] },
+    bonne: false, couleur: "#9B6B8E", inclinaison: 0, avachi: true, demo: [800, 750, 1300, 0, 2300, 2200] },
   { id: "jambeG", nom: "Jambe gauche croisée", consigne: "Croise ta jambe gauche par-dessus la droite",
-    bonne: false, couleur: "#7FA7B8", inclinaison: 0, jambe: "g", demo: [2300, 3000, 2200, 2400, 80, 2300] },
+    bonne: false, couleur: "#7FA7B8", inclinaison: 0, jambe: "g", demo: [2700, 2300, 700, 0, 150, 2600] },
   { id: "jambeD", nom: "Jambe droite croisée", consigne: "Croise ta jambe droite par-dessus la gauche",
-    bonne: false, couleur: "#D4A0A6", inclinaison: 0, jambe: "d", demo: [3000, 2300, 2400, 2200, 2300, 80] },
+    bonne: false, couleur: "#D4A0A6", inclinaison: 0, jambe: "d", demo: [2300, 2700, 1700, 0, 2600, 150] },
 ];
 // Affichée quand la position ne ressemble à aucune posture apprise
 const POSTURE_INCONNUE = { id: "inconnue", nom: "Posture inconnue", bonne: false, couleur: "#B8A99A", inclinaison: 0 };
 
 // Calibration
 const PRISES_PAR_POSTURE = 2;           // chaque posture est prise 2 fois (on se relève entre les deux)
-const DUREE_MESURE_POSTURE = 6;         // secondes de mesure par prise (les 2 premières sont ignorées)
+const DUREE_MESURE_POSTURE = 8;         // secondes de mesure par prise
+const SECONDES_IGNOREES = 2;            // les 2 premières secondes de chaque prise sont ignorées (on se place)
+const ESSAIS_MAX_PAR_PRISE = 3;         // une prise instable est recommencée, au plus 3 essais
+
+// Reconnaissance par axes (axes.js) — filtres contre les données aberrantes
+const FILTRE_POIDS_MIN = 0.5;           // mesure retirée si le poids total < 50 % de la médiane de la prise
+const PART_ABERRANTE_MAX = 0.3;         // prise « instable » si plus de 30 % de ses mesures sont aberrantes
+const IQR_MIN = 0.03;                   // écart interquartile minimum pour la règle de Tukey (3 points de %)
+const NB_ECARTS_TYPES = 2;              // zone d'une réponse = médiane ± 2 écarts-types
+const ZONE_DEMI_LARGEUR_MIN = 0.02;     // zone d'au moins ± 0,02 (évite une zone trop étroite)
+const PART_ARRIERE_MIN = 0.2;           // sous 20 % du poids, l'arrière n'est plus fiable pour le côté
 const DUREE_CONFIRMATION_POSTURE = 8000; // ms : une nouvelle posture doit durer 8 s avant d'être affichée et comptée
 // Hystérésis : on garde la posture actuelle tant qu'une autre n'est pas NETTEMENT plus proche
 // (0,25 = l'autre doit être au moins 25 % plus proche). Évite que l'affichage « hésite » entre deux postures.
@@ -130,6 +140,12 @@ const COULEURS_JOURNEE = {
   sansPause: "#C9848B",    // onglet Se lever : heure assise sans pause
 };
 
+// Couleurs des axes (onglet Posture)
+const COULEURS_AXES = {
+  jambes: { aucune: "#D9C9B6", gauche: "#7FA7B8", droite: "#D4A0A6" },
+  bassin: { normal: "#D9C9B6", avachi: "#9B6B8E" },
+};
+
 // Couleurs de la pression sur la silhouette : [niveau, couleur]
 // 0 = aucun contact, 1,0 = comme pendant la calibration, 1,5 = beaucoup plus.
 // La légende sous la silhouette utilise automatiquement ces couleurs.
@@ -155,7 +171,8 @@ const TEXTES = {
   ecartPosition: "Écart avec ta position : {pct} % (changement à {seuil} %)",
   ecartEnMouvement: "En train de bouger…",
   etapeReprise: "Lève-toi, rassieds-toi, puis reprends la posture : ",
-  calibrationVersion: "Nouvelle calibration à 7 postures : refais la calibration",
+  priseInstable: "Prise instable, on recommence. Reste bien immobile : ",
+  calibrationVersion: "Nouvelle reconnaissance par axes : refais la calibration",
   resumePosture: "Tu étais en bonne posture {pct} % de ton temps assis.",
   resumeHabitude: " Ta principale habitude : {nom} ({pct} %).",
   resumeParfait: " Aucune mauvaise habitude détectée, bravo !",
