@@ -200,3 +200,7 @@ Tant que la page reste ouverte, le coussin choisi est mémorisé. Si la connexio
 ### Affichage de la posture
 
 La posture s'affiche **tout de suite** (`DUREE_AFFICHAGE_POSTURE = 0`), mais elle n'est **comptée** dans la journée qu'après 8 s (`DUREE_CONFIRMATION_POSTURE`). Les délais de détection du mouvement (changement de position, stabilité) ne changent pas.
+
+### Capteurs en miroir
+
+Si la gauche et la droite sont inversées sur le coussin, on ne touche pas aux câbles : dans `config.js`, `INDEX` échange les positions (`FG: 1, FD: 0, CG: 5, CD: 4`). La démo suit automatiquement. Après un changement de `INDEX`, refaire la calibration.

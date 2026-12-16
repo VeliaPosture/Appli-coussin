@@ -20,7 +20,11 @@
 // Un seul capteur de dos : la bande branchée sur le connecteur DG (broche VP / 36).
 // Le connecteur DD (VN) n'est pas utilisé : on ignore sa valeur (null).
 // Pour remettre un 2e capteur de dos sur DD : remplace null par 3.
-const INDEX = { FG: 0, FD: 1, DOS_G: 2, DOS_D: null, CG: 4, CD: 5 };
+// ⚠️ Capteurs installés en MIROIR : la gauche et la droite sont inversées dans le
+//    logiciel (FG lit la 2e valeur, FD la 1re, CG la 6e, CD la 5e).
+//    Si un jour les câbles sont remis dans le bon sens :
+//    const INDEX = { FG: 0, FD: 1, DOS_G: 2, DOS_D: null, CG: 4, CD: 5 };
+const INDEX = { FG: 1, FD: 0, DOS_G: 2, DOS_D: null, CG: 5, CD: 4 };
 
 // Noms affichés à l'écran (modifiables)
 const NOMS = {

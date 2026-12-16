@@ -173,6 +173,15 @@ const SCENARIO_DEMO = [
 ];
 // Nombre de valeurs envoyées par la personne simulée (comme l'ESP32)
 const NB_VALEURS_DEMO = Math.max(...Object.values(INDEX).filter(i => i !== null)) + 1;
+// Les valeurs de démo sont écrites zone par zone [FG, FD, DOS_G, DOS_D, CG, CD].
+// On les place dans la ligne aux positions de INDEX, comme le ferait le vrai coussin
+// (utile si les capteurs sont branchés en miroir).
+const ORDRE_DEMO = ["FG", "FD", "DOS_G", "DOS_D", "CG", "CD"];
+function versOrdreESP(valeurs) {
+  const ligne = new Array(NB_VALEURS_DEMO).fill(0);
+  ORDRE_DEMO.forEach((z, k) => { if (INDEX[z] !== null && INDEX[z] !== undefined) ligne[INDEX[z]] = valeurs[k]; });
+  return ligne;
+}
 
 $("btnDemo").onclick = () => {
   if (source === "demo") { changerSource(null, null, "Démo arrêtée"); return; }
@@ -218,7 +227,7 @@ $("btnDemo").onclick = () => {
     const valeurs = actuelles.map(v => v < 20 ? 0 : Math.round(Math.min(4095, Math.max(0, v + (Math.random() - 0.5) * 80))));
 
     tempsSimule += 1000;
-    recevoir(valeurs.slice(0, NB_VALEURS_DEMO), tempsSimule);
+    recevoir(versOrdreESP(valeurs), tempsSimule);
     etat("Mode démo : " + description);
 
     if (!consigneCalibration && ++tempsEtape >= duree) {
