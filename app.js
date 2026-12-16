@@ -30,6 +30,8 @@ let consigneCalibration = null;            // "vide" ou l'id d'une posture (util
 let numeroPrise = 0;                       // augmente à chaque prise de calibration (mode démo)
 let postureAffichee = null;                // posture confirmée, affichée à l'écran
 let postureCandidate = null, debutCandidate = 0;
+let postureEcran = null, candidateEcran = null, debutEcran = 0;   // posture affichée à l'écran
+let derniereCleAffichee = undefined;
 
 // ---------- Stockage de la calibration dans le navigateur ----------
 function chargerCalibration() {
@@ -56,6 +58,14 @@ function etat(texte) {
 // RÉCEPTION D'UNE MESURE
 // =====================================================================
 function traiter(valeurs, tempsMs) {
+  // Après un trou dans les données (veille, coussin éteint, dîner…), on repart à neuf :
+  // le temps sans données ne compte pas comme du temps immobile.
+  if (tempsActuel && tempsMs - tempsActuel > TROU_DONNEES_S * 1000) {
+    estAssis = false;
+    precedente = null; reference = null; stableDepuis = horsSeuilDepuis = null;
+    postureAffichee = postureCandidate = null;
+    dernierMouvement = tempsMs;
+  }
   tempsActuel = tempsMs;
   derniere = {};
   for (const z of zones) {
@@ -136,6 +146,7 @@ $("btnCalibrer").onclick = async () => {
     calibrationIncomplete = false;
     raisonRecalibrer = null;
     postureAffichee = postureCandidate = null;
+    postureEcran = candidateEcran = null; derniereCleAffichee = undefined;
     bip(1200, 0.15); setTimeout(() => bip(1500, 0.25), 200);
     $("calibDessin").innerHTML = "";
     $("calibEtape").textContent = "Terminé";
@@ -279,6 +290,18 @@ function confirmerPosture(p) {
   return postureAffichee;
 }
 
+// Posture affichée à l'écran : change dès que la nouvelle posture dure
+// DUREE_AFFICHAGE_POSTURE (0 = tout de suite). Les statistiques, elles,
+// utilisent confirmerPosture et son délai plus long.
+function postureAAfficher(p) {
+  const cle = x => x ? (x.cle || x.id) : null;
+  if (!p) { postureEcran = candidateEcran = null; return null; }
+  if (cle(p) !== cle(candidateEcran)) { candidateEcran = p; debutEcran = tempsActuel; }
+  if (!postureEcran || tempsActuel - debutEcran >= DUREE_AFFICHAGE_POSTURE) postureEcran = candidateEcran;
+  else if (cle(postureEcran) === cle(p)) postureEcran = p;
+  return postureEcran;
+}
+
 // Couleur selon le niveau de pression (dégradé défini dans config.js)
 function couleur(v) {
   const arrets = COULEURS_PRESSION.map(([niveau, hex]) => [niveau, hexVersRgb(hex)]);
@@ -369,8 +392,11 @@ function afficher() {
 
   // --- Posture : les 4 axes (axes.js), combinés en une posture ---
   const axes = estAssis ? reconnaitreAxes(derniere) : null;
-  const avant = postureAffichee;
-  const posture = confirmerPosture(!estAssis ? null : axes ? composerPosture(axes) : reconnaitrePosture(pg));
+  const instantanee = !estAssis ? null : axes ? composerPosture(axes) : reconnaitrePosture(pg);
+  // posture COMPTÉE (journée, changements) : doit durer DUREE_CONFIRMATION_POSTURE
+  const posture = confirmerPosture(instantanee);
+  // posture AFFICHÉE : tout de suite (après DUREE_AFFICHAGE_POSTURE)
+  const affichee = postureAAfficher(instantanee);
   afficherAxes(axes);
 
   // --- Dos (axe « dos » si calibré, sinon seuil simple) ---
@@ -378,10 +404,12 @@ function afficher() {
   $("dos").textContent = !estAssis ? "--" : (appuye ? TEXTES.dosAppuye : TEXTES.dosDecolle);
 
   $("infoCalib").textContent = texteCalibration();
-  if (posture !== avant) {
-    $("dessinPosture").innerHTML = dessinPosture(posture);
-    $("posture").textContent = posture ? posture.nom : "--";
-    $("posture").style.color = !posture ? "var(--doux)" : (posture.bonne ? "var(--ok)" : "var(--alerte)");
+  const cleAffichee = affichee ? (affichee.cle || affichee.id) : null;
+  if (cleAffichee !== derniereCleAffichee) {
+    derniereCleAffichee = cleAffichee;
+    $("dessinPosture").innerHTML = dessinPosture(affichee);
+    $("posture").textContent = affichee ? affichee.nom : "--";
+    $("posture").style.color = !affichee ? "var(--doux)" : (affichee.bonne ? "var(--ok)" : "var(--alerte)");
   }
 
   // --- Ajout de cette mesure au résumé de la journée (journee.js) ---

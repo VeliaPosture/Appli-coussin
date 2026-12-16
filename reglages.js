@@ -14,6 +14,7 @@ let reglages = {
   prenom: "",
   notifications: false,
   vibration: true,
+  force: 100,                 // force de la vibration, en % (voir CHOIX_FORCE dans config.js)
 };
 
 try { Object.assign(reglages, JSON.parse(localStorage.getItem(CLE_REGLAGES)) || {}); } catch (e) {}
@@ -49,6 +50,23 @@ function boutonsChoix(idConteneur, choix, cle) {
   });
 }
 
+// Force de la vibration : envoyée au coussin (commande F=xx), puis une petite
+// vibration pour la sentir tout de suite
+function boutonsForce() {
+  const conteneur = document.getElementById("choixForce");
+  conteneur.innerHTML = CHOIX_FORCE.map(c =>
+    `<button type="button" data-valeur="${c.valeur}" class="${c.valeur === reglages.force ? "choisi" : ""}">${c.nom}</button>`).join("");
+  conteneur.querySelectorAll("button").forEach(b => b.onclick = async () => {
+    reglages.force = Number(b.dataset.valeur);
+    sauverReglages();
+    boutonsForce();
+    if (typeof envoyerCommande === "function") {
+      await envoyerCommande("F=" + reglages.force);
+      await envoyerCommande("V=1");
+    }
+  });
+}
+
 function majInvitation() {
   const titre = document.getElementById("invitationTitre");
   if (titre) titre.textContent = personnaliser(TEXTES.invitationTitre);
@@ -57,6 +75,7 @@ function majInvitation() {
 function initialiserReglages() {
   boutonsChoix("choixLever", CHOIX_LEVER, "lever");
   boutonsChoix("choixPosition", CHOIX_POSITION, "position");
+  boutonsForce();
   document.getElementById("texteHistorique").textContent = TEXTES.reglagesHistorique;
 
   const champPrenom = document.getElementById("champPrenom");

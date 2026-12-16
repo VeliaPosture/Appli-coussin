@@ -102,7 +102,11 @@ const IQR_MIN = 0.03;                   // écart interquartile minimum pour la 
 const NB_ECARTS_TYPES = 2;              // zone d'une réponse = médiane ± 2 écarts-types
 const ZONE_DEMI_LARGEUR_MIN = 0.02;     // zone d'au moins ± 0,02 (évite une zone trop étroite)
 const PART_ARRIERE_MIN = 0.2;           // sous 20 % du poids, l'arrière n'est plus fiable pour le côté
-const DUREE_CONFIRMATION_POSTURE = 8000; // ms : une nouvelle posture doit durer 8 s avant d'être affichée et comptée
+// Reconnexion automatique du coussin (ordinateur sorti de veille, coussin rallumé…)
+const RECONNEXION_DELAIS_S = [2, 5, 10, 30];  // attente entre les essais ; ensuite, toutes les 30 s
+const TROU_DONNEES_S = 60;    // plus de 60 s sans données = on repart à neuf (l'immobilité ne compte pas la coupure)
+const DUREE_AFFICHAGE_POSTURE = 0;      // ms : délai avant d'AFFICHER une nouvelle posture (0 = tout de suite)
+const DUREE_CONFIRMATION_POSTURE = 8000; // ms : une nouvelle posture doit durer 8 s avant d'être COMPTÉE (statistiques)
 // Hystérésis : on garde la posture actuelle tant qu'une autre n'est pas NETTEMENT plus proche
 // (0,25 = l'autre doit être au moins 25 % plus proche). Évite que l'affichage « hésite » entre deux postures.
 const MARGE_CHANGEMENT_POSTURE = 0.25;
@@ -123,7 +127,14 @@ const CHOIX_POSITION = [10, 15, 20, 30];   // choix rapides proposés dans Régl
 const CHOIX_LEVER = [30, 45, 60, 90];
 // Nombre de vibrations du coussin pour chaque rappel (le coussin en fait au plus 5)
 const VIBRATIONS_POSITION = 1;             // assis sans changer de position trop longtemps
-const VIBRATIONS_LEVER = 2;                // pas levé depuis trop longtemps
+const VIBRATIONS_LEVER = 2;
+// Force de la vibration (en % de la force maximale du moteur), choisie dans Réglages.
+// Sous environ 35 %, certains moteurs ne démarrent plus.
+const CHOIX_FORCE = [
+  { nom: "Douce", valeur: 45 },
+  { nom: "Moyenne", valeur: 70 },
+  { nom: "Forte", valeur: 100 },
+];                // pas levé depuis trop longtemps
 const RAPPEL_LEVER_REPETER_MIN = 15;       // si on reste assis, nouveau rappel toutes les 15 min
 const DUREE_MIN_PAUSE_S = 60;       // il faut rester debout au moins 60 s pour que ça compte comme une pause
 

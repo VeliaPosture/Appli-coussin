@@ -12,7 +12,7 @@ import bluetooth                    # Bluetooth Low Energy (inclus dans MicroPyt
 import network                      # pour s'assurer que le WiFi est éteint
 import ubinascii                    # pour créer un nom unique
 from micropython import const
-from machine import Pin, I2C, ADC
+from machine import Pin, I2C, ADC, PWM
 import time
 
 # --- Zones branchées : (nom, broche) ---
@@ -28,8 +28,13 @@ ZONES = [
 NB_LECTURES = 10           # lectures moyennées pour lisser
 intervalle_ms = 1000       # une mesure par seconde (modifiable depuis le téléphone)
 BROCHE_MOTEUR = 25         # D25 : entrée IN (ou SIG) du module vibrant
-DUREE_VIBRATION_MS = 400   # durée d'une vibration
-PAUSE_VIBRATION_MS = 250   # pause entre deux vibrations
+DUREE_VIBRATION_MS = 500   # durée d'une vibration (plus long = plus facile à sentir)
+PAUSE_VIBRATION_MS = 300   # pause entre deux vibrations
+FORCE_DEFAUT = 100         # force de la vibration en % (l'application envoie F=xx pour la changer)
+FREQUENCE_PWM = 1000       # Hz : vitesse à laquelle le moteur est allumé/éteint pour régler la force
+DEMARRAGE_MS = 40          # pleine puissance au début de chaque vibration : aide le moteur à démarrer
+UTILISER_LED = False       # True = la LED bleue de la carte clignote aussi (pour tester sans moteur)
+VIBRATION_DEMARRAGE = True # une courte vibration au démarrage : prouve que le moteur est bien branché
 
 # --- Codes des événements Bluetooth (définis par MicroPython) ---
 _IRQ_CENTRAL_CONNECT = const(1)
@@ -97,9 +102,16 @@ def annoncer():
 def traiter_commande(commande):
     """Commande reçue du téléphone.
     I=500 -> deux mesures par seconde
-    V=3   -> vibrer 3 fois (rappel de l'application)"""
-    global intervalle_ms, vibrations_a_faire
-    if commande.startswith("V="):
+    V=3   -> vibrer 3 fois (rappel de l'application)
+    F=70  -> force de la vibration à 70 %"""
+    global intervalle_ms, vibrations_a_faire, force
+    if commande.startswith("F="):
+        try:
+            force = max(0, min(100, int(commande[2:])))
+            print("Force de vibration :", force, "%")
+        except ValueError:
+            print("Commande invalide :", commande)
+    elif commande.startswith("V="):
         try:
             vibrations_a_faire = max(0, min(5, int(commande[2:])))   # au plus 5 vibrations
             print("Vibrer", vibrations_a_faire, "fois")
@@ -159,7 +171,21 @@ print("Bluetooth actif : cherche « {} » dans l'application".format(NOM_BLE))
 # Le moteur (module vibrant sur D25) et la LED bleue de la carte (GPIO2)
 # vibrent / clignotent ensemble : en attendant le moteur, la LED montre
 # que la commande est bien reçue.
-moteur = Pin(BROCHE_MOTEUR, Pin.OUT, value=0)
+# PWM : le moteur est allumé et éteint très vite ; la part du temps allumé
+# (le « rapport cyclique ») règle la force.
+moteur = PWM(Pin(BROCHE_MOTEUR), freq=FREQUENCE_PWM)
+force = FORCE_DEFAUT
+
+
+def regler_moteur(pourcent):
+    """Règle la puissance du moteur de 0 à 100 %."""
+    try:
+        moteur.duty_u16(int(pourcent / 100 * 65535))      # MicroPython récent
+    except AttributeError:
+        moteur.duty(int(pourcent / 100 * 1023))           # anciennes versions
+
+
+regler_moteur(0)
 led = Pin(2, Pin.OUT, value=0)
 vibrations_a_faire = 0     # rempli par la commande V=n (dans traiter_commande)
 
@@ -168,14 +194,23 @@ def vibrer(n):
     """Fait n vibrations courtes. Appelée dans la boucle principale, jamais
     dans evenement_ble (qui doit rester très court)."""
     for i in range(n):
-        moteur.on()
-        led.on()
-        time.sleep_ms(DUREE_VIBRATION_MS)
-        moteur.off()
+        if UTILISER_LED:
+            led.on()
+        regler_moteur(100)                 # petit coup à pleine puissance pour démarrer
+        time.sleep_ms(DEMARRAGE_MS)
+        regler_moteur(force)               # puis la force choisie dans l'application
+        time.sleep_ms(DUREE_VIBRATION_MS - DEMARRAGE_MS)
+        regler_moteur(0)
         led.off()
         if i < n - 1:
             time.sleep_ms(PAUSE_VIBRATION_MS)
 
+
+if VIBRATION_DEMARRAGE:
+    regler_moteur(100)
+    time.sleep_ms(200)
+    regler_moteur(0)
+    print("Vibration de démarrage : si tu ne l'as pas sentie, vérifie IN -> D25, VCC -> VIN, GND -> GND")
 
 # ===================== BOUCLE PRINCIPALE =====================
 while True:

@@ -39,44 +39,104 @@ function recevoir(valeurs, tempsMs) {
 // =====================================================================
 // 1. BLUETOOTH (le vrai coussin)
 // =====================================================================
+// Le coussin choisi reste mémorisé tant que la page est ouverte : si la
+// connexion coupe (veille de l'ordinateur, coussin éteint, trop loin…),
+// l'application se reconnecte toute seule, sans qu'on clique.
+let appareilMemorise = null;      // le coussin choisi par la personne
+let reconnexionMinuteur = null;   // prochain essai de reconnexion
+let essaisReconnexion = 0;
+let deconnexionVoulue = false;    // vrai quand la personne change de source elle-même
+
 $("btnConnecter").onclick = async () => {
   if (!navigator.bluetooth) { etat("Ouvre cette page avec Chrome ou Edge (le Bluetooth Web n'est pas disponible ici)."); return; }
   try {
     etat("Recherche...");
     const appareil = await navigator.bluetooth.requestDevice({
       filters: [{ namePrefix: PREFIXE_NOM }], optionalServices: [UART_SERVICE] });
-    etat("Connexion...");
-    const serveur = await appareil.gatt.connect();
-    const service = await serveur.getPrimaryService(UART_SERVICE);
-    const tx = await service.getCharacteristic(UART_TX);
-    caracteristiqueRx = await service.getCharacteristic(UART_RX);
-    await tx.startNotifications();
-
-    let tampon = "";
-    const surMessage = ev => {
-      tampon += new TextDecoder().decode(ev.target.value);
-      let fin;
-      while ((fin = tampon.indexOf("\n")) >= 0) {       // les messages peuvent arriver en morceaux
-        const ligne = tampon.slice(0, fin).trim();
-        tampon = tampon.slice(fin + 1);
-        if (ligne) recevoir(ligne.split(",").map(Number), Date.now());
-      }
-    };
-    tx.addEventListener("characteristicvaluechanged", surMessage);
-
-    changerSource("bluetooth", () => {
-      tx.removeEventListener("characteristicvaluechanged", surMessage);
-      if (appareil.gatt.connected) appareil.gatt.disconnect();
-    }, "Connecté à " + appareil.name);
-
-    appareil.addEventListener("gattserverdisconnected", () => {
-      caracteristiqueRx = null;
-      if (source === "bluetooth") { arreterSource = null; changerSource(null, null, "Coussin déconnecté"); }
-    });
+    if (appareil !== appareilMemorise) {
+      appareil.addEventListener("gattserverdisconnected", () => surDeconnexion(appareil));
+      appareilMemorise = appareil;
+    }
+    arreterReconnexion();
+    await brancher(appareil);
   } catch (e) {
     etat("Erreur : " + e.message);
   }
 };
+
+// Connexion au coussin (première fois ou reconnexion)
+async function brancher(appareil) {
+  etat("Connexion...");
+  const serveur = await appareil.gatt.connect();
+  const service = await serveur.getPrimaryService(UART_SERVICE);
+  const tx = await service.getCharacteristic(UART_TX);
+  caracteristiqueRx = await service.getCharacteristic(UART_RX);
+  await tx.startNotifications();
+
+  let tampon = "";
+  const surMessage = ev => {
+    tampon += new TextDecoder().decode(ev.target.value);
+    let fin;
+    while ((fin = tampon.indexOf("\n")) >= 0) {       // les messages peuvent arriver en morceaux
+      const ligne = tampon.slice(0, fin).trim();
+      tampon = tampon.slice(fin + 1);
+      if (ligne) recevoir(ligne.split(",").map(Number), Date.now());
+    }
+  };
+  tx.addEventListener("characteristicvaluechanged", surMessage);
+
+  deconnexionVoulue = false;
+  changerSource("bluetooth", () => {
+    deconnexionVoulue = true;                        // la personne a choisi une autre source
+    tx.removeEventListener("characteristicvaluechanged", surMessage);
+    if (appareil.gatt.connected) appareil.gatt.disconnect();
+  }, "Connecté à " + appareil.name);
+  essaisReconnexion = 0;
+  // Le coussin reçoit la force de vibration choisie dans Réglages
+  if (typeof reglages !== "undefined") envoyerCommande("F=" + reglages.force);
+}
+
+function surDeconnexion(appareil) {
+  caracteristiqueRx = null;
+  if (source === "bluetooth") { arreterSource = null; changerSource(null, null, "Coussin déconnecté"); }
+  if (!deconnexionVoulue) planifierReconnexion(appareil);
+}
+
+function planifierReconnexion(appareil) {
+  arreterReconnexion();
+  const d = RECONNEXION_DELAIS_S[Math.min(essaisReconnexion, RECONNEXION_DELAIS_S.length - 1)];
+  etat(`Coussin déconnecté. Reconnexion automatique dans ${d} s…`);
+  reconnexionMinuteur = setTimeout(() => essayerReconnexion(appareil), d * 1000);
+}
+
+async function essayerReconnexion(appareil) {
+  reconnexionMinuteur = null;
+  if (deconnexionVoulue || source) return;           // une autre source a été choisie entre-temps
+  essaisReconnexion++;
+  try {
+    etat(`Reconnexion au coussin (essai ${essaisReconnexion})…`);
+    await brancher(appareil);
+  } catch (e) {
+    planifierReconnexion(appareil);                  // le coussin n'est pas encore là : on réessaiera
+  }
+}
+
+function arreterReconnexion() {
+  if (reconnexionMinuteur) { clearTimeout(reconnexionMinuteur); reconnexionMinuteur = null; }
+}
+
+// Au retour de veille (onglet de nouveau visible, réseau revenu, fenêtre active) :
+// on réessaie tout de suite au lieu d'attendre le prochain essai.
+function reconnecterMaintenant() {
+  if (appareilMemorise && !deconnexionVoulue && !source && !appareilMemorise.gatt.connected) {
+    arreterReconnexion();
+    essaisReconnexion = 0;
+    essayerReconnexion(appareilMemorise);
+  }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) reconnecterMaintenant(); });
+window.addEventListener("focus", reconnecterMaintenant);
+window.addEventListener("online", reconnecterMaintenant);
 
 // Envoie une commande texte au coussin (ex. « V=3 » pour vibrer 3 fois)
 async function envoyerCommande(texte) {
